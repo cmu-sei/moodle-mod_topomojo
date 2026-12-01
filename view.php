@@ -347,7 +347,7 @@ if (!$object->event && $current_attempt_count >= $max_attempts && $max_attempts 
 }
 
 //Getting gamespace limit for that manager in topomojo
-$gamespacelimit = (int) get_gamespace_limit($object->userauth);
+$gamespacelimit = get_gamespace_limit($object->userauth);
 
 //Getting all active events without filters
 $allActiveEvents = list_all_active_events($object->userauth);
