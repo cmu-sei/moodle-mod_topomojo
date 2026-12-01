@@ -757,7 +757,7 @@ function get_gamespace_limit($client)
     $responsedata = json_decode($response, true);
 
     // Check if decoding was successful
-    if (!$responsedata) {
+    if (!is_array($responsedata)) {
         debugging('Could not decode JSON response', DEBUG_DEVELOPER);
         return null;
     }

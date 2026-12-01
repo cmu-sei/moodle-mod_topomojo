@@ -320,7 +320,7 @@ class locallib_test extends \advanced_testcase {
      * @param string $json Response body from the TopoMojo API.
      * @param int|null $expected Expected limit.
      * @param string $expectedpath Endpoint the lookup should request.
-     * @param bool $debugging Whether a debugging notice is expected.
+     * @param string|null $debugging Debugging notice expected, if any.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('gamespace_limit_response_provider')]
     public function test_get_gamespace_limit_response_shapes(
@@ -328,7 +328,7 @@ class locallib_test extends \advanced_testcase {
         string $json,
         ?int $expected,
         string $expectedpath,
-        bool $debugging
+        ?string $debugging
     ) {
         $this->resetAfterTest();
         set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
@@ -376,8 +376,8 @@ class locallib_test extends \advanced_testcase {
 
         $this->assertSame($expected, get_gamespace_limit($client));
         $this->assertSame('https://topomojo.example.test/api' . $expectedpath, $client->url);
-        if ($debugging) {
-            $this->assertDebuggingCalled();
+        if ($debugging !== null) {
+            $this->assertDebuggingCalled($debugging);
         } else {
             $this->assertDebuggingNotCalled();
         }
@@ -390,22 +390,24 @@ class locallib_test extends \advanced_testcase {
      */
     public static function gamespace_limit_response_provider(): array {
         return [
-            'user object' => [false, '{"id":"abc","gamespaceLimit":2}', 2, '/user/abc', false],
-            'user object, unlimited' => [false, '{"id":"abc","gamespaceLimit":0}', 0, '/user/abc', false],
-            'user object without a limit' => [false, '{"id":"abc"}', null, '/user/abc', true],
+            'user object' => [false, '{"id":"abc","gamespaceLimit":2}', 2, '/user/abc', null],
+            'user object, unlimited' => [false, '{"id":"abc","gamespaceLimit":0}', 0, '/user/abc', null],
+            'user object without a limit' => [false, '{"id":"abc"}', null, '/user/abc', 'gamespaceLimit not found in response'],
             'user list' => [true, '[{"id":"abc","name":"Moodle Manager","gamespaceLimit":3}]', 3,
-                '/users?Term=Moodle+Manager', false],
+                '/users?Term=Moodle+Manager', null],
             'user list with a partial name match first' => [
                 true,
                 '[{"id":"x","name":"Moodle Manager Test","gamespaceLimit":1},'
                     . '{"id":"abc","name":"Moodle Manager","gamespaceLimit":3}]',
                 3,
                 '/users?Term=Moodle+Manager',
-                false,
+                null,
             ],
             'user list without the manager' => [true, '[{"id":"x","name":"Moodle Manager Test","gamespaceLimit":1}]',
-                null, '/users?Term=Moodle+Manager', true],
-            'empty user list' => [true, '[]', null, '/users?Term=Moodle+Manager', true],
+                null, '/users?Term=Moodle+Manager', 'gamespaceLimit not found in response'],
+            'response that is not a user' => [true, '"Unauthorized"', null, '/users?Term=Moodle+Manager',
+                'Could not decode JSON response'],
+            'empty user list' => [true, '[]', null, '/users?Term=Moodle+Manager', 'gamespaceLimit not found in response'],
         ];
     }
 
