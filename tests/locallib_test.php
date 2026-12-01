@@ -314,20 +314,35 @@ class locallib_test extends \advanced_testcase {
     }
 
     /**
-     * Test that gamespace-limit lookup reads both the single-user and user-list response shapes.
+     * Test that gamespace-limit lookup reads the limit from each TopoMojo user endpoint.
      *
      * @dataProvider gamespace_limit_response_provider
+     * @param bool $apikey Whether the API key and manager name path is configured.
      * @param string $json Response body from the TopoMojo API.
      * @param int|null $expected Expected limit.
+     * @param string $expectedpath Endpoint the lookup should request.
+     * @param bool $debugging Whether a debugging notice is expected.
      */
-    public function test_get_gamespace_limit_response_shapes(string $json, ?int $expected) {
+    public function test_get_gamespace_limit_response_shapes(
+        bool $apikey,
+        string $json,
+        ?int $expected,
+        string $expectedpath,
+        bool $debugging
+    ) {
         $this->resetAfterTest();
-        set_config('enableapikey', 0, 'topomojo');
         set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+        set_config('enableapikey', $apikey ? 1 : 0, 'topomojo');
+        set_config('enablemanagername', $apikey ? 1 : 0, 'topomojo');
+        set_config('managername', $apikey ? 'Moodle Manager' : '', 'topomojo');
+        set_config('apikey', $apikey ? 'test-api-key' : '', 'topomojo');
 
         $client = new class ($json) {
             /** @var string Canned response body. */
             private string $json;
+
+            /** @var string|null Last URL requested. */
+            public ?string $url = null;
 
             /**
              * Store the canned response.
@@ -337,27 +352,49 @@ class locallib_test extends \advanced_testcase {
             public function __construct(string $json) {
                 $this->json = $json;
             }
+
+            /**
+             * Return the OAuth user info.
+             *
+             * @return array
+             */
             public function get_userinfo() {
                 return ['idnumber' => 'abc'];
             }
+
+            /**
+             * Record the URL and return the canned response.
+             *
+             * @param string $url Request URL.
+             * @return string
+             */
             public function get($url) {
+                $this->url = $url;
                 return $this->json;
             }
         };
 
         $this->assertSame($expected, get_gamespace_limit($client));
+        $this->assertSame('https://topomojo.example.test/api' . $expectedpath, $client->url);
+        if ($debugging) {
+            $this->assertDebuggingCalled();
+        } else {
+            $this->assertDebuggingNotCalled();
+        }
     }
 
     /**
-     * Responses from /user/{id} (object) and /users?Term= (list).
+     * Responses from /user/{id} (a single user) and /users?Term= (a list of users).
      *
      * @return array
      */
     public static function gamespace_limit_response_provider(): array {
         return [
-            'single user object' => ['{"id":"a","gamespaceLimit":2}', 2],
-            'unlimited object' => ['{"id":"a","gamespaceLimit":0}', 0],
-            'user list' => ['[{"id":"a","gamespaceLimit":3}]', 3],
+            'user object' => [false, '{"id":"abc","gamespaceLimit":2}', 2, '/user/abc', false],
+            'user object, unlimited' => [false, '{"id":"abc","gamespaceLimit":0}', 0, '/user/abc', false],
+            'user object without a limit' => [false, '{"id":"abc"}', null, '/user/abc', true],
+            'user list' => [true, '[{"id":"abc","gamespaceLimit":3}]', 3, '/users?Term=Moodle+Manager', false],
+            'empty user list' => [true, '[]', null, '/users?Term=Moodle+Manager', true],
         ];
     }
 
