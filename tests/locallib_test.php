@@ -316,13 +316,13 @@ class locallib_test extends \advanced_testcase {
     /**
      * Test that gamespace-limit lookup reads the limit from each TopoMojo user endpoint.
      *
-     * @dataProvider gamespace_limit_response_provider
      * @param bool $apikey Whether the API key and manager name path is configured.
      * @param string $json Response body from the TopoMojo API.
      * @param int|null $expected Expected limit.
      * @param string $expectedpath Endpoint the lookup should request.
      * @param bool $debugging Whether a debugging notice is expected.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('gamespace_limit_response_provider')]
     public function test_get_gamespace_limit_response_shapes(
         bool $apikey,
         string $json,
@@ -393,7 +393,18 @@ class locallib_test extends \advanced_testcase {
             'user object' => [false, '{"id":"abc","gamespaceLimit":2}', 2, '/user/abc', false],
             'user object, unlimited' => [false, '{"id":"abc","gamespaceLimit":0}', 0, '/user/abc', false],
             'user object without a limit' => [false, '{"id":"abc"}', null, '/user/abc', true],
-            'user list' => [true, '[{"id":"abc","gamespaceLimit":3}]', 3, '/users?Term=Moodle+Manager', false],
+            'user list' => [true, '[{"id":"abc","name":"Moodle Manager","gamespaceLimit":3}]', 3,
+                '/users?Term=Moodle+Manager', false],
+            'user list with a partial name match first' => [
+                true,
+                '[{"id":"x","name":"Moodle Manager Test","gamespaceLimit":1},'
+                    . '{"id":"abc","name":"Moodle Manager","gamespaceLimit":3}]',
+                3,
+                '/users?Term=Moodle+Manager',
+                false,
+            ],
+            'user list without the manager' => [true, '[{"id":"x","name":"Moodle Manager Test","gamespaceLimit":1}]',
+                null, '/users?Term=Moodle+Manager', true],
             'empty user list' => [true, '[]', null, '/users?Term=Moodle+Manager', true],
         ];
     }
