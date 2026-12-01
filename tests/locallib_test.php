@@ -314,6 +314,54 @@ class locallib_test extends \advanced_testcase {
     }
 
     /**
+     * Test that gamespace-limit lookup reads both the single-user and user-list response shapes.
+     *
+     * @dataProvider gamespace_limit_response_provider
+     * @param string $json Response body from the TopoMojo API.
+     * @param int|null $expected Expected limit.
+     */
+    public function test_get_gamespace_limit_response_shapes(string $json, ?int $expected) {
+        $this->resetAfterTest();
+        set_config('enableapikey', 0, 'topomojo');
+        set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+
+        $client = new class ($json) {
+            /** @var string Canned response body. */
+            private string $json;
+
+            /**
+             * Store the canned response.
+             *
+             * @param string $json Response body.
+             */
+            public function __construct(string $json) {
+                $this->json = $json;
+            }
+            public function get_userinfo() {
+                return ['idnumber' => 'abc'];
+            }
+            public function get($url) {
+                return $this->json;
+            }
+        };
+
+        $this->assertSame($expected, get_gamespace_limit($client));
+    }
+
+    /**
+     * Responses from /user/{id} (object) and /users?Term= (list).
+     *
+     * @return array
+     */
+    public static function gamespace_limit_response_provider(): array {
+        return [
+            'single user object' => ['{"id":"a","gamespaceLimit":2}', 2],
+            'unlimited object' => ['{"id":"a","gamespaceLimit":0}', 0],
+            'user list' => ['[{"id":"a","gamespaceLimit":3}]', 3],
+        ];
+    }
+
+    /**
      * Test setup function with API key enabled and set.
      */
     public function test_setup_with_apikey() {

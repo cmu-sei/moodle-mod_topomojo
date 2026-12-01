@@ -760,16 +760,19 @@ function get_gamespace_limit($client)
     $response = $client->get($url);
 
     // Decode the JSON response
-    $response_data = json_decode($response, true);
+    $responsedata = json_decode($response, true);
 
     // Check if decoding was successful
-    if (!$response_data) {
+    if (!$responsedata) {
         debugging('Could not decode JSON response', DEBUG_DEVELOPER);
         return;
     }
 
-    if (isset($response_data[0]['gamespaceLimit'])) {
-        return $response_data[0]['gamespaceLimit'];
+    // /users?Term= returns a list of users, /user/{id} returns a single user object.
+    $user = isset($responsedata[0]) && is_array($responsedata[0]) ? $responsedata[0] : $responsedata;
+
+    if (isset($user['gamespaceLimit'])) {
+        return (int) $user['gamespaceLimit'];
     } else {
         debugging('gamespaceLimit not found in response', DEBUG_DEVELOPER);
         return null;
