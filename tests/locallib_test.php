@@ -313,6 +313,104 @@ final class locallib_test extends \advanced_testcase {
     }
 
     /**
+     * Test that gamespace-limit lookup reads the limit from each TopoMojo user endpoint.
+     *
+     * @param bool $apikey Whether the API key and manager name path is configured.
+     * @param string $json Response body from the TopoMojo API.
+     * @param int|null $expected Expected limit.
+     * @param string $expectedpath Endpoint the lookup should request.
+     * @param string|null $debugging Debugging notice expected, if any.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('gamespace_limit_response_provider')]
+    public function test_get_gamespace_limit_response_shapes(
+        bool $apikey,
+        string $json,
+        ?int $expected,
+        string $expectedpath,
+        ?string $debugging
+    ) {
+        $this->resetAfterTest();
+        set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+        set_config('enableapikey', $apikey ? 1 : 0, 'topomojo');
+        set_config('enablemanagername', $apikey ? 1 : 0, 'topomojo');
+        set_config('managername', $apikey ? 'Moodle Manager' : '', 'topomojo');
+        set_config('apikey', $apikey ? 'test-api-key' : '', 'topomojo');
+
+        $client = new class ($json) {
+            /** @var string Canned response body. */
+            private string $json;
+
+            /** @var string|null Last URL requested. */
+            public ?string $url = null;
+
+            /**
+             * Store the canned response.
+             *
+             * @param string $json Response body.
+             */
+            public function __construct(string $json) {
+                $this->json = $json;
+            }
+
+            /**
+             * Return the OAuth user info.
+             *
+             * @return array
+             */
+            public function get_userinfo() {
+                return ['idnumber' => 'abc'];
+            }
+
+            /**
+             * Record the URL and return the canned response.
+             *
+             * @param string $url Request URL.
+             * @return string
+             */
+            public function get($url) {
+                $this->url = $url;
+                return $this->json;
+            }
+        };
+
+        $this->assertSame($expected, get_gamespace_limit($client));
+        $this->assertSame('https://topomojo.example.test/api' . $expectedpath, $client->url);
+        if ($debugging !== null) {
+            $this->assertDebuggingCalled($debugging);
+        } else {
+            $this->assertDebuggingNotCalled();
+        }
+    }
+
+    /**
+     * Responses from /user/{id} (a single user) and /users?Term= (a list of users).
+     *
+     * @return array
+     */
+    public static function gamespace_limit_response_provider(): array {
+        return [
+            'user object' => [false, '{"id":"abc","gamespaceLimit":2}', 2, '/user/abc', null],
+            'user object, unlimited' => [false, '{"id":"abc","gamespaceLimit":0}', 0, '/user/abc', null],
+            'user object without a limit' => [false, '{"id":"abc"}', null, '/user/abc', 'gamespaceLimit not found in response'],
+            'user list' => [true, '[{"id":"abc","name":"Moodle Manager","gamespaceLimit":3}]', 3,
+                '/users?Term=Moodle+Manager', null],
+            'user list with a partial name match first' => [
+                true,
+                '[{"id":"x","name":"Moodle Manager Test","gamespaceLimit":1},'
+                    . '{"id":"abc","name":"Moodle Manager","gamespaceLimit":3}]',
+                3,
+                '/users?Term=Moodle+Manager',
+                null,
+            ],
+            'user list without the manager' => [true, '[{"id":"x","name":"Moodle Manager Test","gamespaceLimit":1}]',
+                null, '/users?Term=Moodle+Manager', 'gamespaceLimit not found in response'],
+            'response that is not a user' => [true, '"Unauthorized"', null, '/users?Term=Moodle+Manager',
+                'Could not decode JSON response'],
+            'empty user list' => [true, '[]', null, '/users?Term=Moodle+Manager', 'gamespaceLimit not found in response'],
+        ];
+    }
+
+    /**
      * Test setup function with API key enabled and set.
      */
     public function test_setup_with_apikey(): void {

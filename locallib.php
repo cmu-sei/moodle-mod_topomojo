@@ -727,30 +727,24 @@ function get_markdown($client, $id, $topomojoid = null) {
 function get_gamespace_limit($client) {
 
     if ($client == null) {
-        debugging('Error with client in get_users_by_term', DEBUG_DEVELOPER);
-        return;
+        debugging('Error with client in get_gamespace_limit', DEBUG_DEVELOPER);
+        return null;
     }
 
     topomojo_require_valid_auth_configuration();
 
     $baseurl = get_topomojo_api_url();
+    $managername = null;
 
     if (get_config('topomojo', 'enableapikey') && get_config('topomojo', 'enablemanagername')) {
-        $xapikey = get_config('topomojo', 'apikey');
         $managername = get_config('topomojo', 'managername');
 
+        // Term is a substring search on the user name, so the list can hold other users.
         $url = $baseurl . "/users?Term=" . urlencode($managername);
-
-        // Set the Authorization header for the request.
-        $headers = [
-            'accept: text/plain',
-            'Authorization: Bearer ' . get_config('topomojo', 'apikey'),
-        ];
     } else {
         $userinfo = $client->get_userinfo();
         $managerid = $userinfo['idnumber'];
 
-        // Base URL from configuration and construct endpoint with the term parameter.
         $url = $baseurl . "/user/" . $managerid;
     }
 
@@ -761,18 +755,25 @@ function get_gamespace_limit($client) {
     $responsedata = json_decode($response, true);
 
     // Check if decoding was successful.
-    if (!$responsedata) {
+    if (!is_array($responsedata)) {
         debugging('Could not decode JSON response', DEBUG_DEVELOPER);
-        return;
-    }
-
-    if (isset($responsedata[0]['gamespaceLimit'])) {
-        return $responsedata[0]['gamespaceLimit'];
-    } else {
-        debugging('gamespaceLimit not found in response', DEBUG_DEVELOPER);
         return null;
     }
 
+    if ($managername === null) {
+        $user = $responsedata;
+    } else {
+        $matches = array_filter($responsedata, function ($candidate) use ($managername) {
+            return is_array($candidate) && ($candidate['name'] ?? null) === $managername;
+        });
+        $user = reset($matches) ?: [];
+    }
+
+    if (isset($user['gamespaceLimit'])) {
+        return (int) $user['gamespaceLimit'];
+    }
+
+    debugging('gamespaceLimit not found in response', DEBUG_DEVELOPER);
     return null;
 }
 
