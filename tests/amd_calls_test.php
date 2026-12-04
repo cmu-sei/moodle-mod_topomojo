@@ -66,7 +66,7 @@ final class amd_calls_test extends \basic_testcase {
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
         foreach ($files as $file) {
             $relative = substr($file->getPathname(), strlen($root) + 1);
-            if ($file->getExtension() !== 'php' || str_starts_with($relative, 'tests/') || str_starts_with($relative, 'vendor/')) {
+            if ($file->getExtension() !== 'php' || preg_match('#^(tests|vendor|node_modules|\.git)/#', $relative)) {
                 continue;
             }
             $source = file_get_contents($file->getPathname());
@@ -91,7 +91,14 @@ final class amd_calls_test extends \basic_testcase {
         global $CFG;
 
         [$component, $name] = explode('/', $module, 2);
-        $path = $component === 'mod_topomojo' ? dirname(__DIR__) . "/amd/src/{$name}.js" : "{$CFG->dirroot}/lib/amd/src/{$name}.js";
+        if ($component === 'mod_topomojo') {
+            $path = dirname(__DIR__) . "/amd/src/{$name}.js";
+        } else if ($component === 'core') {
+            $path = "{$CFG->dirroot}/lib/amd/src/{$name}.js";
+        } else {
+            $directory = \core_component::get_component_directory($component);
+            $path = "{$directory}/amd/src/{$name}.js";
+        }
         if (!is_readable($path)) {
             if ($component === 'mod_topomojo') {
                 $this->fail("{$module} has no source file at {$path}.");
