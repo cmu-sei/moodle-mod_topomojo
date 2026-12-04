@@ -70,7 +70,7 @@ final class amd_calls_test extends \basic_testcase {
                 continue;
             }
             $source = file_get_contents($file->getPathname());
-            preg_match_all("/js_call_amd\(\s*'([^']+)'\s*,\s*'([^']+)'/", $source, $matches, PREG_SET_ORDER);
+            preg_match_all("/js_call_amd\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]([^'\"]+)['\"]/", $source, $matches, PREG_SET_ORDER);
             foreach ($matches as $match) {
                 $calls[$relative . ': ' . $match[1] . '::' . $match[2]] = [$match[1], $match[2]];
             }
@@ -93,6 +93,9 @@ final class amd_calls_test extends \basic_testcase {
         [$component, $name] = explode('/', $module, 2);
         $path = $component === 'mod_topomojo' ? dirname(__DIR__) . "/amd/src/{$name}.js" : "{$CFG->dirroot}/lib/amd/src/{$name}.js";
         if (!is_readable($path)) {
+            if ($component === 'mod_topomojo') {
+                $this->fail("{$module} has no source file at {$path}.");
+            }
             $this->markTestSkipped("No source file for {$module}.");
         }
         $source = file_get_contents($path);
