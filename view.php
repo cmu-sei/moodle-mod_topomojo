@@ -573,11 +573,6 @@ if ($object->event) {
 
             $renderer->display_launching($parts[0], $code);
 
-            // Initialize tooltip for support code.
-            if ($code) {
-                $PAGE->requires->js_call_amd('core/tooltip', 'init');
-            }
-
             $pollinterval = 5;
             $remainingseconds = max(1, $launchingtimeout - $eventage);
             $PAGE->requires->js_call_amd('mod_topomojo/launching', 'init', [[
@@ -652,7 +647,6 @@ if ($object->event) {
         echo html_writer::tag('div', 'Lab Details', ['class' => 'topomojo-activity-section__header']);
         echo html_writer::start_div('topomojo-activity-section__body');
         $renderer->display_detail($topomojo, $topomojo->duration, $code);
-        $PAGE->requires->js_call_amd('core/tooltip', 'init');
         $renderer->display_timer();
         echo $challengebutton;
         echo html_writer::end_div();
