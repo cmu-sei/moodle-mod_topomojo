@@ -372,8 +372,8 @@ $activeuserevents = user_events($object->userauth, $allactiveevents);
 // Count of those active user events.
 $usercurrentdeployedcount  = count((array)$activeuserevents);
 
-// Getting max deployed lab for each user in moodle.
-$maxdeployedlabs = get_config('topomojo', 'maxdeployedlabs');
+// Getting max deployed lab for each user in moodle. 0 means no limit.
+$maxdeployedlabs = (int) get_config('topomojo', 'maxdeployedlabs');
 
 $labnames = [];
 $labids = [];
@@ -388,7 +388,7 @@ foreach ($activeuserevents ?? [] as $event) {
 if (
     !$object->event &&
     !in_array($topomojo->workspaceid, $labids) &&
-    $usercurrentdeployedcount >= $maxdeployedlabs
+    topomojo_active_lab_limit_reached($usercurrentdeployedcount, $maxdeployedlabs)
 ) {
     // If the current workspace is not deployed and max deployments are reached, display the deployed labs template and exit.
     $markdown = get_markdown($object->userauth, $topomojo->workspaceid, $topomojo->id);

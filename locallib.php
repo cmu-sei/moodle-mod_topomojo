@@ -1103,6 +1103,19 @@ function get_event($client, $id) {
 }
 
 /**
+ * Whether a student already has as many labs running as the site allows.
+ *
+ * The Maximum Active Labs setting uses 0 for "no limit", so 0 never blocks a launch.
+ *
+ * @param int $activelabs The number of labs the student has running.
+ * @param int $maxactivelabs The Maximum Active Labs setting; 0 means unlimited.
+ * @return bool True if the student must end a lab before launching another.
+ */
+function topomojo_active_lab_limit_reached(int $activelabs, int $maxactivelabs): bool {
+    return $maxactivelabs > 0 && $activelabs >= $maxactivelabs;
+}
+
+/**
  * Find the user's latest still-live gamespace after its question attempt has
  * been finished.
  *
