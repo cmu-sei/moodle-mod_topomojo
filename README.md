@@ -99,7 +99,7 @@ By default, all of these fields are empty and should be completed during the set
 
 #### Limits and Constraints
 
-**Maximum Challenge Submissions:** The maximum number of times a student can submit answers for a single challenge in a lab. Set `0` for unlimited submissions. The default is `10`.
+**Maximum Challenge Submissions:** The highest number an instructor can choose for **Submissions allowed** on an activity. Unlimited is always offered, and `0` leaves it as the only choice. It does not limit how many times a lab can be launched. The default is `10`.
 
 **Default Attempts Allowed:** The value **Attempts allowed** starts at on a new activity, which is the number of times a student can launch the lab. Instructors can change it on each activity. Set `0` for unlimited attempts. The default is `0`.
 
