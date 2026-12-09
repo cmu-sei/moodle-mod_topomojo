@@ -176,6 +176,14 @@ if ($ADMIN->fulltree) {
     ));
 
     $settings->add(new admin_setting_configtext(
+        'topomojo/defaultattempts',
+        get_string('defaultattemptslabel', 'topomojo'),
+        get_string('defaultattemptsdesc', 'topomojo'),
+        0,
+        PARAM_INT
+    ));
+
+    $settings->add(new admin_setting_configtext(
         'topomojo/maxdeployedlabs',
         get_string('maxdeployedlabel', 'topomojo'),
         get_string('maxdeployedlabsdesc', 'topomojo'),

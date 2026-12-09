@@ -348,11 +348,12 @@ class mod_topomojo_mod_form extends moodleform_mod
         $mform->setType('grade', PARAM_INT);
         $mform->addHelpButton('grade', 'grade', 'topomojo');
 
-        // Number of attempts.
-        $maxattempts = get_config('topomojo', 'maxattempts');
+        // Number of attempts. The default has its own site setting: Maximum Challenge
+        // Submissions caps the Submissions allowed list below and says nothing about
+        // how many times a lab can be launched.
         $mform->addElement('text', 'attempts', get_string('attemptsallowed', 'topomojo'));
-        $mform->setType('attempts', PARAM_ALPHANUMEXT);
-        $mform->setDefault('attempts', $maxattempts);
+        $mform->setType('attempts', PARAM_INT);
+        $mform->setDefault('attempts', (int) get_config('topomojo', 'defaultattempts'));
         $mform->addHelpButton('attempts', 'attemptsallowed', 'topomojo');
 
         // Grading method.
@@ -426,8 +427,9 @@ class mod_topomojo_mod_form extends moodleform_mod
         // Number of challenge submissions.
         // TODO this is affected by the endlab option
         // if endlab is true, set submissions to 1 and disable.
+        $maxsubmissions = (int) get_config('topomojo', 'maxattempts');
         $submissionoptions = ['0' => get_string('unlimited')];
-        for ($i = 1; $i <= $maxattempts; $i++) {
+        for ($i = 1; $i <= $maxsubmissions; $i++) {
             $submissionoptions[$i] = $i;
         }
 
