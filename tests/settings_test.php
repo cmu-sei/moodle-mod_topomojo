@@ -106,9 +106,9 @@ final class settings_test extends \advanced_testcase {
     }
 
     /**
-     * A negative number of lab attempts is refused.
+     * Lab attempts allowed accepts only a whole number, 0 or more.
      */
-    public function test_negative_lab_attempts_is_refused(): void {
+    public function test_lab_attempts_must_be_a_whole_number(): void {
         global $CFG, $PAGE;
         require_once($CFG->dirroot . '/course/modlib.php');
         require_once($CFG->dirroot . '/mod/topomojo/mod_form.php');
@@ -122,6 +122,9 @@ final class settings_test extends \advanced_testcase {
         $cm = get_coursemodule_from_instance('topomojo', $topomojo->id, $course->id, false, MUST_EXIST);
         [$cm, $context, $module, $data, $cw] = get_moduleinfo_data($cm, $course);
         $form = new \mod_topomojo_mod_form($data, $cw->section, $cm, $course);
+        // Building the edit form for an existing activity asks TopoMojo for the workspace's variants,
+        // and no API is configured here.
+        $this->resetDebugging();
 
         $submitted = [
             'name' => 'Lab', 'modulename' => 'topomojo', 'course' => $course->id,
@@ -130,11 +133,13 @@ final class settings_test extends \advanced_testcase {
             'timeopen' => 0, 'timeclose' => 0, 'attempts' => -1,
             'preferredbehaviour' => 'deferredfeedback', 'workspaceid' => $topomojo->workspaceid, 'variant' => 1,
         ];
-        $this->assertArrayHasKey('attempts', $form->validation($submitted, []));
-
-        $submitted['attempts'] = 0;
-        $this->assertArrayNotHasKey('attempts', $form->validation($submitted, []));
-        // Validation also asks TopoMojo how many variants the workspace has, and no API is configured here.
-        $this->resetDebugging();
+        foreach (['-1', 'abc', '5x', '1.5', ''] as $refused) {
+            $submitted['attempts'] = $refused;
+            $this->assertArrayHasKey('attempts', $form->validation($submitted, []), "'$refused' should be refused");
+        }
+        foreach (['0', '3', 12] as $accepted) {
+            $submitted['attempts'] = $accepted;
+            $this->assertArrayNotHasKey('attempts', $form->validation($submitted, []), "'$accepted' should be accepted");
+        }
     }
 }

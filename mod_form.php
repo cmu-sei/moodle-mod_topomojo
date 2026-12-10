@@ -718,8 +718,10 @@ class mod_topomojo_mod_form extends moodleform_mod
         ) {
             $errors['timeclose'] = get_string('closebeforeopen', 'quiz');
         }
-        if (isset($data['attempts']) && $data['attempts'] < 0) {
-            $errors['attempts'] = get_string('attemptsnegative', 'topomojo');
+        // The values reach validation uncleaned, and PARAM_INT would later turn a typo into 0,
+        // which means unlimited. Accept only a whole number, 0 or more.
+        if (isset($data['attempts']) && !preg_match('/^\d+$/', trim((string) $data['attempts']))) {
+            $errors['attempts'] = get_string('attemptsinvalid', 'topomojo');
         }
         if (!empty($data['completionminattempts'])) {
             if ($data['attempts'] > 0 && $data['completionminattempts'] > $data['attempts']) {
