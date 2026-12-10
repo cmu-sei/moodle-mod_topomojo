@@ -36,12 +36,12 @@ define(['jquery', 'core/log'], function($, log) {
          * @param {string} params.gamespaceId - TopoMojo gamespace ID
          * @param {string} params.sesskey - Moodle session key
          * @param {number} params.pollInterval - Seconds between polls
-         * @param {number} params.maxAttempts - Maximum status polls before the page reloads
+         * @param {number} params.maxPolls - Maximum status polls before the page reloads
          */
         init: function(params) {
             var pollInterval = params.pollInterval || 5;
-            var maxAttempts = params.maxAttempts || 24;
-            var attemptCount = 0;
+            var maxPolls = params.maxPolls || 24;
+            var pollCount = 0;
             var timer = null;
             var reloading = false;
             var poll;
@@ -62,8 +62,8 @@ define(['jquery', 'core/log'], function($, log) {
             };
 
             poll = function() {
-                attemptCount++;
-                log.debug('mod_topomojo/launching: Status poll ' + attemptCount + ' of ' + maxAttempts);
+                pollCount++;
+                log.debug('mod_topomojo/launching: Status poll ' + pollCount + ' of ' + maxPolls);
 
                 $.ajax({
                     url: params.statusUrl,
@@ -85,7 +85,7 @@ define(['jquery', 'core/log'], function($, log) {
                     if (reloading) {
                         return;
                     }
-                    if (attemptCount >= maxAttempts) {
+                    if (pollCount >= maxPolls) {
                         reloadPage();
                         return;
                     }

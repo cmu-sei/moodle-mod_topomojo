@@ -581,7 +581,7 @@ if ($object->event) {
                 'gamespaceId' => $object->event->id,
                 'sesskey' => sesskey(),
                 'pollInterval' => $pollinterval,
-                'maxAttempts' => max(1, (int) ceil($remainingseconds / $pollinterval)),
+                'maxPolls' => max(1, (int) ceil($remainingseconds / $pollinterval)),
             ]]);
 
             echo $renderer->footer();
