@@ -84,6 +84,7 @@ final class player_identity_test extends \advanced_testcase {
             'oauth2 account with a free-text idnumber' => ['oauth2', 'student-42', 'locked'],
             'oauth2 account with an LDAP-federated sub' => ['oauth2', 'f:1a2b3c4d-0000-4000-8000-000000000000:alice', 'locked'],
             'oauth2 account with an upper-case uuid' => ['oauth2', strtoupper(self::SUB), 'locked'],
+            'oauth2 account with a padded uuid' => ['oauth2', ' ' . self::SUB, 'locked'],
             'user-editable idnumber' => ['oauth2', self::SUB, 'unlocked'],
             'idnumber editable while empty' => ['oauth2', self::SUB, 'unlockedifempty'],
         ];
@@ -120,7 +121,7 @@ final class player_identity_test extends \advanced_testcase {
         $two = player_identity::subject_id((object) ['id' => 2]);
 
         $this->assertSame(36, strlen($one));
-        $this->assertMatchesRegularExpression(player_identity::UUID_PATTERN, $one);
+        $this->assertMatchesRegularExpression(player_identity::SUB_PATTERN, $one);
         $this->assertNotSame($one, $two);
         $this->assertSame($one, player_identity::subject_id((object) ['id' => 1]));
     }

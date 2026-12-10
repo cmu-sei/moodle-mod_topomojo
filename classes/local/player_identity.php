@@ -46,9 +46,6 @@ class player_identity {
     /** @var int Length of TopoMojo's Player.SubjectName column. */
     const MAX_NAME_LENGTH = 64;
 
-    /** @var string Pattern for a canonical, hyphenated UUID. */
-    const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
-
     /** @var string Pattern for a Keycloak sub: a hyphenated UUID in lower case, as Keycloak writes them. */
     const SUB_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
 
@@ -59,7 +56,7 @@ class player_identity {
      * @return string a 36 character UUID
      */
     public static function subject_id(\stdClass $user): string {
-        $idnumber = trim((string) ($user->idnumber ?? ''));
+        $idnumber = (string) ($user->idnumber ?? '');
         if (
             ($user->auth ?? '') === 'oauth2'
             && self::idnumber_is_locked()
