@@ -56,13 +56,9 @@ class payload_builder {
         // Pass variant directly - TopoMojo handles variant=0 as random.
         $payload->variant = (int) $topomojo->variant;
 
-        $email = (string) ($user->email ?? '');
-        $atpos = strpos($email, '@');
-        $subjectid = $atpos === false ? $email : substr($email, 0, $atpos);
-
         $player = new \stdClass();
-        $player->subjectId = $subjectid;
-        $player->subjectName = (string) ($user->username ?? '');
+        $player->subjectId = \mod_topomojo\local\player_identity::subject_id($user);
+        $player->subjectName = \mod_topomojo\local\player_identity::subject_name($user);
 
         $payload->players = [$player];
         return $payload;

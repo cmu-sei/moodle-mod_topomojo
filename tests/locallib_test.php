@@ -944,4 +944,79 @@ final class locallib_test extends \advanced_testcase {
             'above the limit' => [3, 2, true],
         ];
     }
+
+    /**
+     * A client that answers GET /gamespace/{id} from a map of canned gamespaces.
+     *
+     * @param array $gamespaces gamespace arrays keyed by id
+     * @return object
+     */
+    private function gamespace_client(array $gamespaces): object {
+        return new class ($gamespaces) {
+            /** @var array Canned gamespaces keyed by id. */
+            private array $gamespaces;
+
+            /**
+             * Store the canned gamespaces.
+             *
+             * @param array $gamespaces Gamespaces keyed by id.
+             */
+            public function __construct(array $gamespaces) {
+                $this->gamespaces = $gamespaces;
+            }
+
+            /**
+             * Return the gamespace the URL names.
+             *
+             * @param string $url Request URL.
+             * @return string
+             */
+            public function get($url) {
+                return json_encode($this->gamespaces[basename($url)]);
+            }
+        };
+    }
+
+    /**
+     * Test that user_events() finds the user's gamespaces by their subject id only, once each.
+     */
+    public function test_user_events_matches_the_subject_id_once(): void {
+        $this->resetAfterTest();
+        set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+        $user = $this->getDataGenerator()->create_user(['email' => 'alice@agency-a.example']);
+        $this->setUser($user);
+        $subjectid = \mod_topomojo\local\player_identity::subject_id($user);
+
+        $client = $this->gamespace_client([
+            'gs-mine' => ['id' => 'gs-mine', 'players' => [['subjectId' => $subjectid]]],
+            'gs-email-prefix' => ['id' => 'gs-email-prefix', 'players' => [['subjectId' => 'alice']]],
+            'gs-twice' => ['id' => 'gs-twice', 'players' => [['subjectId' => $subjectid], ['subjectId' => $subjectid]]],
+        ]);
+        $events = [['id' => 'gs-mine'], ['id' => 'gs-email-prefix'], ['id' => 'gs-twice']];
+
+        $ids = array_column(user_events($client, $events), 'id');
+
+        $this->assertSame(['gs-mine', 'gs-twice'], $ids);
+    }
+
+    /**
+     * Test that a gamespace with no player list does not hide the user's later gamespaces.
+     */
+    public function test_user_events_skips_a_gamespace_with_no_players(): void {
+        $this->resetAfterTest();
+        set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $sub = \mod_topomojo\local\player_identity::subject_id($user);
+
+        $client = $this->gamespace_client([
+            'gs-empty' => ['id' => 'gs-empty'],
+            'gs-mine' => ['id' => 'gs-mine', 'players' => [['subjectId' => $sub]]],
+        ]);
+
+        $ids = array_column(user_events($client, [['id' => 'gs-empty'], ['id' => 'gs-mine']]), 'id');
+
+        $this->assertDebuggingCalled('no players for this event gs-empty');
+        $this->assertSame(['gs-mine'], $ids);
+    }
 }

@@ -37,7 +37,7 @@ class user_status {
     const LAUNCHED = 'launched';
     /** @var string Gamespace is ready. */
     const READY = 'ready';
-    /** @var string Not launched, for example because the user has no email address. */
+    /** @var string Not launched, for example because the user record no longer exists. */
     const SKIPPED = 'skipped';
     /** @var string Launch failed or timed out. */
     const FAILED = 'failed';

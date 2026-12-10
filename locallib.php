@@ -458,6 +458,8 @@ function user_events($client, $events) {
         return;
     }
 
+    $subjectid = \mod_topomojo\local\player_identity::subject_id($USER);
+
     foreach ($events as $event) {
         // Web request.
         $url = get_topomojo_api_url() . "/gamespace/" . $event['id'];
@@ -488,22 +490,16 @@ function user_events($client, $events) {
         }
 
         // debugging("returned array with " . count($r) . " elements", DEBUG_DEVELOPER);
-        $players = $r['players'];
+        $players = $r['players'] ?? null;
         // print_r($players);
 
-        $subjectid = explode("@", $USER->email)[0];
-        // echo "<br>subjectid $subjectid<br>";
-
         if (!is_array($players)) {
-            debugging("no players for this event " . $event->id, DEBUG_DEVELOPER);
-            return;
+            debugging("no players for this event " . $event['id'], DEBUG_DEVELOPER);
+            continue;
         }
-        foreach ($players as $player) {
-            // print_r($player);
-            if ($player['subjectId'] == $subjectid) {
-                // echo "found user";
-                array_push($userevents, $r);
-            }
+        $playerids = array_map(fn($player) => (string) ($player['subjectId'] ?? ''), $players);
+        if (in_array($subjectid, $playerids, true)) {
+            $userevents[] = $r;
         }
     }
     // debugging("found " . count($userevents) . " events for this user", DEBUG_DEVELOPER);
