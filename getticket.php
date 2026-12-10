@@ -53,9 +53,7 @@ require_sesskey();
 
 $id = required_param('id', PARAM_ALPHANUMEXT);
 
-// The ticket signs the browser in to TopoMojo, so only the user whose lab this is gets one.
-$attempt = topomojo_get_open_attempt_for_gamespace($USER->id, $id);
-if (!$attempt) {
+if (!topomojo_require_console_ticket_access($id)) {
     http_response_code(403);
     echo json_encode([
         'message' => get_string('ticketnoattempt', 'topomojo'),
@@ -63,10 +61,6 @@ if (!$attempt) {
     ]);
     die;
 }
-
-$cm = get_coursemodule_from_instance('topomojo', $attempt->topomojoid, 0, false, MUST_EXIST);
-require_login($cm->course, false, $cm);
-require_capability('mod/topomojo:view', context_module::instance($cm->id));
 
 $response = [];
 
