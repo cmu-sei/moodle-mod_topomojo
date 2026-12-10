@@ -559,3 +559,4 @@ $string['attempt_orphaned'] = 'Your attempt record exists but the lab environmen
 $string['conflicting_gamespace_title'] = 'Active lab in another activity';
 $string['conflicting_gamespace'] = 'You have an active lab session in <strong>{$a->activityname}</strong> which shares the same workspace. You must end that lab before starting this one.';
 $string['conflicting_gamespace_link'] = 'Go to {$a->activityname}';
+$string['ticketnoattempt'] = 'You can only open consoles for your own running lab.';

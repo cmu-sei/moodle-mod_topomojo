@@ -53,11 +53,13 @@ require_sesskey();
 
 $id = required_param('id', PARAM_ALPHANUMEXT);
 
-// Require the session key - want to make sure that this isn't called
-// maliciously to keep a session alive longer than intended.
-if (!confirm_sesskey()) {
+if (!topomojo_require_console_ticket_access($id)) {
     header('HTTP/1.1 403 Forbidden');
-    throw new moodle_exception('invalidsesskey');
+    echo json_encode([
+        'message' => get_string('ticketnoattempt', 'topomojo'),
+        'gamespace' => $id,
+    ]);
+    die;
 }
 
 $response = [];
@@ -65,7 +67,7 @@ $response = [];
 $auth = setup();
 $result = get_ticket($auth);
 
-if (!$id || !$result) {
+if (!$result) {
     header('HTTP/1.1 500 Error');
     $response['message'] = "error with get_ticket";
     $response['gamespace'] = $id;

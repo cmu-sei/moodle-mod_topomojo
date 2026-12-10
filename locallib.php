@@ -1794,3 +1794,68 @@ function topomojo_user_has_gamespace_attempt($topomojoid, $userid, $gamespaceid)
         ]
     );
 }
+
+/**
+ * Finds the user's in-progress attempt for a gamespace.
+ *
+ * Gates the console ticket: only the user who owns a running lab gets a ticket for it.
+ *
+ * @param int $userid Moodle user ID.
+ * @param string $gamespaceid TopoMojo gamespace ID.
+ * @return stdClass|false The attempt, or false when the user has no in-progress attempt for it.
+ */
+function topomojo_get_open_attempt_for_gamespace($userid, $gamespaceid) {
+    global $DB;
+
+    // Attempts that never reached TopoMojo store an empty eventid, so an empty ID must not match them.
+    if ($gamespaceid === null || $gamespaceid === '') {
+        return false;
+    }
+
+    return $DB->get_record_select(
+        'topomojo_attempts',
+        'userid = :userid AND state = :state AND '
+            . $DB->sql_compare_text('eventid') . ' = ' . $DB->sql_compare_text(':eventid'),
+        [
+            'userid' => $userid,
+            'state' => \mod_topomojo\topomojo_attempt::INPROGRESS,
+            'eventid' => $gamespaceid,
+        ],
+        '*',
+        IGNORE_MULTIPLE
+    );
+}
+
+/**
+ * Checks that the current user may have a console ticket for a gamespace.
+ *
+ * The ticket signs the browser in to TopoMojo, so only the user who owns an in-progress attempt
+ * for the gamespace gets one, and only while they can still view that attempt's activity.
+ *
+ * @param string $gamespaceid TopoMojo gamespace ID.
+ * @return stdClass|false The attempt's course module, or false when the user has no in-progress attempt for it
+ *                        or its activity no longer exists.
+ * @throws require_login_exception When the user can no longer enter the attempt's course or see its activity,
+ *                                 which includes losing mod/topomojo:view.
+ * @throws required_capability_exception When the user lacks mod/topomojo:view in the activity.
+ * @throws moodle_exception When the attempt's activity is scheduled for deletion.
+ */
+function topomojo_require_console_ticket_access($gamespaceid) {
+    global $USER;
+
+    $attempt = topomojo_get_open_attempt_for_gamespace($USER->id, $gamespaceid);
+    if (!$attempt) {
+        return false;
+    }
+
+    // The activity can be deleted while an attempt row still says in progress.
+    $cm = get_coursemodule_from_instance('topomojo', $attempt->topomojoid);
+    if (!$cm) {
+        return false;
+    }
+
+    require_login($cm->course, false, $cm, false, true);
+    require_capability('mod/topomojo:view', context_module::instance($cm->id));
+
+    return $cm;
+}

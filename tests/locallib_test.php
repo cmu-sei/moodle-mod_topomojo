@@ -61,6 +61,9 @@ require_once($CFG->libdir . '/adminlib.php');
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_configure_api_client')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_get_attempt_by_gamespace')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_user_has_gamespace_attempt')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_get_open_attempt_for_gamespace')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_require_console_ticket_access')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('get_ticket')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_active_lab_limit_reached')]
 final class locallib_test extends \advanced_testcase {
     /**
@@ -750,6 +753,169 @@ final class locallib_test extends \advanced_testcase {
         $this->assertFalse(topomojo_user_has_gamespace_attempt($topomojo->id, $user->id, 'other-gamespace'));
         $this->assertFalse(topomojo_user_has_gamespace_attempt($topomojo->id, $otheruser->id, 'gamespace-id'));
         $this->assertFalse(topomojo_user_has_gamespace_attempt($other->id, $user->id, 'gamespace-id'));
+    }
+
+    /**
+     * Test the console ticket gate finds only the caller's own in-progress attempt.
+     */
+    public function test_get_open_attempt_for_gamespace(): void {
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $topomojo = $this->getDataGenerator()->create_module('topomojo', ['course' => $course->id]);
+        $user = $this->getDataGenerator()->create_user();
+        $otheruser = $this->getDataGenerator()->create_user();
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_topomojo');
+        $open = $generator->create_attempt($topomojo, $user, ['eventid' => 'gamespace-id']);
+        $generator->create_attempt($topomojo, $user, [
+            'eventid' => 'finished-gamespace',
+            'state' => topomojo_attempt::FINISHED,
+        ]);
+        $generator->create_attempt($topomojo, $user, [
+            'eventid' => 'abandoned-gamespace',
+            'state' => topomojo_attempt::ABANDONED,
+        ]);
+        // An attempt that never reached TopoMojo stores an empty gamespace ID.
+        $generator->create_attempt($topomojo, $user, ['eventid' => '']);
+
+        $attempt = topomojo_get_open_attempt_for_gamespace($user->id, 'gamespace-id');
+        $this->assertNotFalse($attempt);
+        $this->assertEquals($open->id, $attempt->id);
+
+        // Another user's gamespace, a gamespace with no attempt, and ended attempts are refused.
+        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($otheruser->id, 'gamespace-id'));
+        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($user->id, 'other-gamespace'));
+        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($user->id, 'finished-gamespace'));
+        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($user->id, 'abandoned-gamespace'));
+        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($user->id, ''));
+    }
+
+    /**
+     * Test a console ticket is allowed for the owner of a running lab who can view the activity.
+     */
+    public function test_require_console_ticket_access_allows_owner(): void {
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $topomojo = $this->getDataGenerator()->create_module('topomojo', ['course' => $course->id]);
+        $user = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->getDataGenerator()->get_plugin_generator('mod_topomojo')
+            ->create_attempt($topomojo, $user, ['eventid' => 'gamespace-id']);
+        $this->setUser($user);
+
+        $cm = topomojo_require_console_ticket_access('gamespace-id');
+
+        $this->assertNotFalse($cm);
+        $this->assertEquals($topomojo->cmid, $cm->id);
+    }
+
+    /**
+     * Test a console ticket is refused for a gamespace the user has no running lab for.
+     */
+    public function test_require_console_ticket_access_refuses_other_gamespace(): void {
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $topomojo = $this->getDataGenerator()->create_module('topomojo', ['course' => $course->id]);
+        $owner = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $classmate = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_topomojo');
+        $generator->create_attempt($topomojo, $owner, ['eventid' => 'gamespace-id']);
+        $generator->create_attempt($topomojo, $classmate, ['eventid' => 'classmate-gamespace']);
+        $this->setUser($classmate);
+
+        $this->assertFalse(topomojo_require_console_ticket_access('gamespace-id'));
+    }
+
+    /**
+     * Test a console ticket is refused once the owner is no longer enrolled in the course.
+     */
+    public function test_require_console_ticket_access_requires_enrolment(): void {
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $topomojo = $this->getDataGenerator()->create_module('topomojo', ['course' => $course->id]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->get_plugin_generator('mod_topomojo')
+            ->create_attempt($topomojo, $user, ['eventid' => 'gamespace-id']);
+        $this->setUser($user);
+
+        $this->expectException(\require_login_exception::class);
+        topomojo_require_console_ticket_access('gamespace-id');
+    }
+
+    /**
+     * Test a console ticket is refused when the owner can no longer view the activity.
+     */
+    public function test_require_console_ticket_access_requires_view_capability(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $topomojo = $this->getDataGenerator()->create_module('topomojo', ['course' => $course->id]);
+        $user = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->getDataGenerator()->get_plugin_generator('mod_topomojo')
+            ->create_attempt($topomojo, $user, ['eventid' => 'gamespace-id']);
+        $studentrole = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        assign_capability(
+            'mod/topomojo:view',
+            CAP_PROHIBIT,
+            $studentrole,
+            \context_module::instance($topomojo->cmid)->id,
+            true
+        );
+        $this->setUser($user);
+
+        // Course module info hides an activity from users without its :view capability, so
+        // require_login refuses it before require_capability is reached.
+        $this->expectException(\require_login_exception::class);
+        topomojo_require_console_ticket_access('gamespace-id');
+    }
+
+    /**
+     * Test the ticket comes from TopoMojo's one-time ticket route.
+     */
+    public function test_get_ticket(): void {
+        $this->resetAfterTest();
+        set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+
+        $client = new class {
+            /** @var array Response info, as curl reports it. */
+            public $info = ['http_code' => 200];
+            /** @var string|null The URL requested. */
+            public $url = null;
+
+            /**
+             * Record the URL and return a ticket.
+             *
+             * @param string $url Request URL.
+             * @return string
+             */
+            public function get($url) {
+                $this->url = $url;
+                return '{"ticket":"one-time-ticket"}';
+            }
+        };
+
+        $this->assertSame('one-time-ticket', get_ticket($client));
+        $this->assertSame('https://topomojo.example.test/api/user/ticket', $client->url);
+    }
+
+    /**
+     * Test a console ticket is refused, not an error, when the attempt's activity is gone.
+     */
+    public function test_require_console_ticket_access_refuses_missing_activity(): void {
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $topomojo = $this->getDataGenerator()->create_module('topomojo', ['course' => $course->id]);
+        $user = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $missing = (object) ['id' => $topomojo->id + 1000, 'workspaceid' => ''];
+        $this->getDataGenerator()->get_plugin_generator('mod_topomojo')
+            ->create_attempt($missing, $user, ['eventid' => 'gamespace-id']);
+        $this->setUser($user);
+
+        $this->assertFalse(topomojo_require_console_ticket_access('gamespace-id'));
     }
 
     /**
