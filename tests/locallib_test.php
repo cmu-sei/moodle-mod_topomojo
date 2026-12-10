@@ -865,7 +865,9 @@ final class locallib_test extends \advanced_testcase {
         );
         $this->setUser($user);
 
-        $this->expectException(\required_capability_exception::class);
+        // Course module info hides an activity from users without its :view capability, so
+        // require_login refuses it before require_capability is reached.
+        $this->expectException(\require_login_exception::class);
         topomojo_require_console_ticket_access('gamespace-id');
     }
 
