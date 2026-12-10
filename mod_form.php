@@ -348,11 +348,14 @@ class mod_topomojo_mod_form extends moodleform_mod
         $mform->setType('grade', PARAM_INT);
         $mform->addHelpButton('grade', 'grade', 'topomojo');
 
-        // Number of attempts.
-        $maxattempts = get_config('topomojo', 'maxattempts');
+        // Number of lab attempts. The default has its own site setting: Maximum Tries Per
+        // Question caps the Tries per question list below and says nothing about how
+        // many times a lab can be launched.
         $mform->addElement('text', 'attempts', get_string('attemptsallowed', 'topomojo'));
-        $mform->setType('attempts', PARAM_ALPHANUMEXT);
-        $mform->setDefault('attempts', $maxattempts);
+        // Kept raw so that validation() sees what was typed: PARAM_INT would turn a typo
+        // into 0, which means unlimited, before validation runs.
+        $mform->setType('attempts', PARAM_RAW_TRIMMED);
+        $mform->setDefault('attempts', (int) get_config('topomojo', 'defaultattempts'));
         $mform->addHelpButton('attempts', 'attemptsallowed', 'topomojo');
 
         // Grading method.
@@ -423,12 +426,19 @@ class mod_topomojo_mod_form extends moodleform_mod
         $mform->addElement('checkbox', 'endlab', get_string('endlab', 'topomojo'));
         $mform->addHelpButton('endlab', 'endlab', 'topomojo');
 
-        // Number of challenge submissions.
+        // Number of tries per question.
         // TODO this is affected by the endlab option
         // if endlab is true, set submissions to 1 and disable.
+        $maxtries = (int) get_config('topomojo', 'maxtries');
         $submissionoptions = ['0' => get_string('unlimited')];
-        for ($i = 1; $i <= $maxattempts; $i++) {
+        for ($i = 1; $i <= $maxtries; $i++) {
             $submissionoptions[$i] = $i;
+        }
+        // Keep a value saved before the site cap was lowered. Without it the list has no
+        // matching option, shows Unlimited, and the next save removes the limit.
+        $storedtries = (int) ($this->current->submissions ?? 0);
+        if ($storedtries > $maxtries) {
+            $submissionoptions[$storedtries] = $storedtries;
         }
 
         $mform->addElement(
@@ -710,6 +720,10 @@ class mod_topomojo_mod_form extends moodleform_mod
         ) {
             $errors['timeclose'] = get_string('closebeforeopen', 'quiz');
         }
+        // Accept only a whole number that fits the six-digit column.
+        if (isset($data['attempts']) && !preg_match('/^\d{1,6}$/', trim((string) $data['attempts']))) {
+            $errors['attempts'] = get_string('attemptsinvalid', 'topomojo');
+        }
         if (!empty($data['completionminattempts'])) {
             if ($data['attempts'] > 0 && $data['completionminattempts'] > $data['attempts']) {
                 $errors['completionminattemptsgroup'] = get_string('completionminattemptserror', 'topomojo');
@@ -753,6 +767,11 @@ class mod_topomojo_mod_form extends moodleform_mod
             if (empty($data->completionminattemptsenabled) || !$autocompletion) {
                 $data->completionminattempts = 0;
             }
+        }
+
+        if (isset($data->attempts)) {
+            // Validated as digits only; the field is typed raw so that validation sees it.
+            $data->attempts = (int) $data->attempts;
         }
 
         if (!$data->workspaceid) {

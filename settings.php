@@ -168,10 +168,18 @@ if ($ADMIN->fulltree) {
     $settings->hide_if('topomojo/managername', 'topomojo/enablemanagername', 'notchecked', 1);
 
     $settings->add(new admin_setting_configtext(
-        'topomojo/maxattempts',
-        get_string('maxattemptlabel', 'topomojo'),
-        get_string('maxattemptdesc', 'topomojo'),
+        'topomojo/maxtries',
+        get_string('maxtrieslabel', 'topomojo'),
+        get_string('maxtriesdesc', 'topomojo'),
         10,
+        PARAM_INT
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'topomojo/defaultattempts',
+        get_string('defaultattemptslabel', 'topomojo'),
+        get_string('defaultattemptsdesc', 'topomojo'),
+        0,
         PARAM_INT
     ));
 
