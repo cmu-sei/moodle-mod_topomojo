@@ -1824,6 +1824,7 @@ function topomojo_get_open_attempt_for_gamespace($userid, $gamespaceid) {
  *                        or its activity no longer exists.
  * @throws require_login_exception When the user can no longer enter the attempt's course or activity.
  * @throws required_capability_exception When the user lacks mod/topomojo:view in the activity.
+ * @throws moodle_exception When the attempt's activity is scheduled for deletion.
  */
 function topomojo_require_console_ticket_access($gamespaceid) {
     global $USER;
