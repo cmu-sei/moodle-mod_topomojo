@@ -183,7 +183,7 @@ final class launcher_test extends \advanced_testcase {
         $this->assertSame(user_status::READY, $r->status);
         $body = json_decode($fake->log[0]['body']);
         $this->assertSame(\mod_topomojo\local\player_identity::subject_id($student), $body->players[0]->subjectId);
-        $this->assertSame(fullname($student), $body->players[0]->subjectName);
+        $this->assertSame(\mod_topomojo\local\player_identity::subject_name($student), $body->players[0]->subjectName);
     }
 
     public function test_post_500_marks_failed(): void {

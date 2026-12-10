@@ -41,6 +41,8 @@ final class player_identity_test extends \advanced_testcase {
     }
 
     public function test_oauth2_user_with_a_uuid_idnumber_uses_the_keycloak_sub(): void {
+        $this->resetAfterTest();
+        set_config('field_lock_idnumber', 'locked', 'auth_oauth2');
         $user = (object) ['id' => 5, 'auth' => 'oauth2', 'idnumber' => strtoupper(self::SUB)];
 
         $this->assertSame(self::SUB, player_identity::subject_id($user));
@@ -51,10 +53,17 @@ final class player_identity_test extends \advanced_testcase {
      *
      * @param string $auth auth plugin
      * @param string $idnumber idnumber
+     * @param string $lock auth_oauth2 field_lock_idnumber setting
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('untrusted_idnumber_provider')]
-    public function test_untrusted_idnumber_falls_back_to_a_generated_id(string $auth, string $idnumber): void {
+    public function test_untrusted_idnumber_falls_back_to_a_generated_id(
+        string $auth,
+        string $idnumber,
+        string $lock
+    ): void {
         global $CFG;
+        $this->resetAfterTest();
+        set_config('field_lock_idnumber', $lock, 'auth_oauth2');
         $user = (object) ['id' => 5, 'auth' => $auth, 'idnumber' => $idnumber];
 
         $id = player_identity::subject_id($user);
@@ -70,10 +79,12 @@ final class player_identity_test extends \advanced_testcase {
      */
     public static function untrusted_idnumber_provider(): array {
         return [
-            'manual account with a uuid idnumber' => ['manual', self::SUB],
-            'oauth2 account with no idnumber' => ['oauth2', ''],
-            'oauth2 account with a free-text idnumber' => ['oauth2', 'student-42'],
-            'oauth2 account with an LDAP-federated sub' => ['oauth2', 'f:1a2b3c4d-0000-4000-8000-000000000000:alice'],
+            'manual account with a uuid idnumber' => ['manual', self::SUB, 'locked'],
+            'oauth2 account with no idnumber' => ['oauth2', '', 'locked'],
+            'oauth2 account with a free-text idnumber' => ['oauth2', 'student-42', 'locked'],
+            'oauth2 account with an LDAP-federated sub' => ['oauth2', 'f:1a2b3c4d-0000-4000-8000-000000000000:alice', 'locked'],
+            'user-editable idnumber' => ['oauth2', self::SUB, 'unlocked'],
+            'idnumber editable while empty' => ['oauth2', self::SUB, 'unlockedifempty'],
         ];
     }
 
@@ -104,6 +115,15 @@ final class player_identity_test extends \advanced_testcase {
         $this->assertSame('Alice Smith', player_identity::subject_name($user));
     }
 
+    public function test_subject_name_ignores_the_site_name_format(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $CFG->fullnamedisplay = 'lastname, firstname';
+        $user = (object) ['firstname' => 'Alice', 'lastname' => 'Smith', 'username' => 'asmith'];
+
+        $this->assertSame('Alice Smith', player_identity::subject_name($user));
+    }
+
     public function test_subject_name_falls_back_to_the_username(): void {
         $this->assertSame('asmith', player_identity::subject_name((object) ['username' => 'asmith']));
     }
@@ -116,15 +136,5 @@ final class player_identity_test extends \advanced_testcase {
 
         $this->assertSame(64, \core_text::strlen($name));
         $this->assertStringStartsWith(str_repeat('é', 50), $name);
-    }
-
-    public function test_matches_the_current_and_legacy_ids_only(): void {
-        $user = (object) ['id' => 5, 'auth' => 'oauth2', 'idnumber' => self::SUB, 'email' => 'alice@agency-a.example'];
-
-        $this->assertTrue(player_identity::matches(self::SUB, $user));
-        $this->assertTrue(player_identity::matches('alice', $user));
-        $this->assertFalse(player_identity::matches('alice@agency-a.example', $user));
-        $this->assertFalse(player_identity::matches('bob', $user));
-        $this->assertFalse(player_identity::matches('', (object) ['id' => 5, 'email' => '']));
     }
 }

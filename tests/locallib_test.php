@@ -784,30 +784,35 @@ final class locallib_test extends \advanced_testcase {
     }
 
     /**
-     * Test that user_events() finds the user's gamespaces by Keycloak sub and by the pre-upgrade id.
+     * Test that user_events() finds the user's gamespaces by subject id or by their own attempts only.
      */
-    public function test_user_events_matches_current_and_legacy_subject_ids(): void {
+    public function test_user_events_matches_subject_id_or_own_attempt(): void {
         $this->resetAfterTest();
         set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+        $generator = $this->getDataGenerator();
+        set_config('field_lock_idnumber', 'locked', 'auth_oauth2');
         $sub = '3f2b8c1e-9d4a-4e7b-a1c2-5f6e7d8c9b0a';
-        $user = $this->getDataGenerator()->create_user([
-            'auth' => 'oauth2',
-            'idnumber' => $sub,
-            'email' => 'alice@agency-a.example',
-        ]);
+        $user = $generator->create_user(['auth' => 'oauth2', 'idnumber' => $sub, 'email' => 'alice@agency-a.example']);
+        $other = $generator->create_user(['email' => 'alice@agency-b.example']);
+        $course = $generator->create_course();
+        $topomojo = $generator->create_module('topomojo', ['course' => $course->id]);
+        $topogen = $generator->get_plugin_generator('mod_topomojo');
+        // Started before the upgrade under the email-based id, so only the attempt ties it to the user.
+        $topogen->create_attempt($topomojo, $user, ['eventid' => 'gs-legacy']);
+        $topogen->create_attempt($topomojo, $other, ['eventid' => 'gs-other-agency']);
         $this->setUser($user);
 
         $client = $this->gamespace_client([
             'gs-new' => ['id' => 'gs-new', 'players' => [['subjectId' => $sub]]],
             'gs-legacy' => ['id' => 'gs-legacy', 'players' => [['subjectId' => 'alice']]],
-            'gs-other' => ['id' => 'gs-other', 'players' => [['subjectId' => 'bob']]],
-            'gs-other-agency' => ['id' => 'gs-other-agency', 'players' => [['subjectId' => 'alice@agency-b.example']]],
+            'gs-other-agency' => ['id' => 'gs-other-agency', 'players' => [['subjectId' => 'alice']]],
+            'gs-both' => ['id' => 'gs-both', 'players' => [['subjectId' => $sub], ['subjectId' => $sub]]],
         ]);
-        $events = [['id' => 'gs-new'], ['id' => 'gs-legacy'], ['id' => 'gs-other'], ['id' => 'gs-other-agency']];
+        $events = [['id' => 'gs-new'], ['id' => 'gs-legacy'], ['id' => 'gs-other-agency'], ['id' => 'gs-both']];
 
         $ids = array_column(user_events($client, $events), 'id');
 
-        $this->assertSame(['gs-new', 'gs-legacy'], $ids);
+        $this->assertSame(['gs-new', 'gs-legacy', 'gs-both'], $ids);
     }
 
     /**

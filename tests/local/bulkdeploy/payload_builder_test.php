@@ -33,6 +33,7 @@ defined('MOODLE_INTERNAL') || die();
 final class payload_builder_test extends \advanced_testcase {
     public function test_builds_payload_for_given_user(): void {
         $this->resetAfterTest();
+        set_config('field_lock_idnumber', 'locked', 'auth_oauth2');
         $topomojo = (object) [
             'submissions' => 5,
             'duration'    => 3600, // seconds.

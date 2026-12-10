@@ -445,7 +445,7 @@ function moodle_events($client, $events) {
  * or an issue decoding the JSON response.
  */
 function user_events($client, $events) {
-    global $USER;
+    global $DB, $USER;
     // debugging("filtering events for user", DEBUG_DEVELOPER);
     if ($client == null) {
         throw new moodle_exception('error with userauth');
@@ -457,6 +457,13 @@ function user_events($client, $events) {
         debugging("cannot parse for userevents if events is not an array", DEBUG_DEVELOPER);
         return;
     }
+
+    // A gamespace is the user's if a player has their subject id, or if one of their attempts
+    // recorded it. The attempt covers labs started under an earlier id: the email-based id sent
+    // before 1.0.14, or a subject id that changed with the account's auth or ID number.
+    $subjectid = \mod_topomojo\local\player_identity::subject_id($USER);
+    $attempteventids = $DB->get_fieldset_select('topomojo_attempts', 'eventid', 'userid = ?', [$USER->id]);
+    $attemptgamespaces = array_flip(array_filter(array_map('strval', $attempteventids)));
 
     foreach ($events as $event) {
         // Web request.
@@ -495,12 +502,9 @@ function user_events($client, $events) {
             debugging("no players for this event " . $event['id'], DEBUG_DEVELOPER);
             continue;
         }
-        foreach ($players as $player) {
-            // print_r($player);
-            if (\mod_topomojo\local\player_identity::matches((string) ($player['subjectId'] ?? ''), $USER)) {
-                // echo "found user";
-                array_push($userevents, $r);
-            }
+        $playerids = array_map(fn($player) => (string) ($player['subjectId'] ?? ''), $players);
+        if (in_array($subjectid, $playerids, true) || isset($attemptgamespaces[(string) ($r['id'] ?? '')])) {
+            $userevents[] = $r;
         }
     }
     // debugging("found " . count($userevents) . " events for this user", DEBUG_DEVELOPER);

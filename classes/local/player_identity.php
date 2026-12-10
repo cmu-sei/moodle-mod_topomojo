@@ -32,8 +32,9 @@ namespace mod_topomojo\local;
  * must never share one. The column is 36 characters and the ticket splits on '#'.
  *
  * When Moodle and TopoMojo share a Keycloak realm, the user's Keycloak sub (kept in idnumber for
- * oauth2 users) is also their TopoMojo user id, so it is used as is. Everyone else gets a UUIDv5
- * of the site identifier and Moodle user id: stable, unique across Moodle sites, and not personal.
+ * oauth2 users) is also their TopoMojo user id, so it is used as is, provided the site locks the
+ * ID number field against users editing it. Everyone else gets a UUIDv5 of the site identifier
+ * and Moodle user id: stable, unique across Moodle sites, and not personal.
  *
  * @package mod_topomojo
  */
@@ -55,7 +56,11 @@ class player_identity {
      */
     public static function subject_id(\stdClass $user): string {
         $idnumber = trim((string) ($user->idnumber ?? ''));
-        if (($user->auth ?? '') === 'oauth2' && preg_match(self::UUID_PATTERN, $idnumber)) {
+        if (
+            ($user->auth ?? '') === 'oauth2'
+            && self::idnumber_is_locked()
+            && preg_match(self::UUID_PATTERN, $idnumber)
+        ) {
             return strtolower($idnumber);
         }
 
@@ -64,48 +69,33 @@ class player_identity {
     }
 
     /**
+     * Whether OAuth 2 users are stopped from editing their own ID number.
+     *
+     * The launch ticket signs the browser in to TopoMojo as the subject id, as whichever TopoMojo
+     * account has that id. If users could edit their ID number they could set it to someone else's
+     * Keycloak sub, so it is only trusted once the site locks the field.
+     *
+     * @return bool
+     */
+    public static function idnumber_is_locked(): bool {
+        return get_config('auth_oauth2', 'field_lock_idnumber') === 'locked';
+    }
+
+    /**
      * The name shown for the user in TopoMojo's player lists.
      *
+     * Built from first and last name directly rather than fullname(), whose format follows site and
+     * language settings, so a lab started from the lab page and one started by bulk deploy agree.
+     *
      * @param \stdClass $user user record
-     * @return string the full name, or the username if the record has no name, at most 64 characters
+     * @return string "First Last", or the username if the record has no name, at most 64 characters
      */
     public static function subject_name(\stdClass $user): string {
-        $name = trim(fullname($user));
+        $name = trim(trim((string) ($user->firstname ?? '')) . ' ' . trim((string) ($user->lastname ?? '')));
         if ($name === '') {
             $name = (string) ($user->username ?? '');
         }
         return \core_text::substr($name, 0, self::MAX_NAME_LENGTH);
-    }
-
-    /**
-     * The subjectId versions up to 1.0.13 sent: the part of the email before the @.
-     *
-     * Gamespaces started before the upgrade carry this id, so user_events() still matches it
-     * until they have all expired. Remove it in a later release.
-     *
-     * @param \stdClass $user user record
-     * @return string|null the legacy id, or null when the user has no email address
-     */
-    public static function legacy_subject_id(\stdClass $user): ?string {
-        $email = (string) ($user->email ?? '');
-        if ($email === '') {
-            return null;
-        }
-        return explode('@', $email)[0];
-    }
-
-    /**
-     * Whether a gamespace player's subjectId belongs to the user, under the current or legacy id.
-     *
-     * @param string $subjectid subjectId from a TopoMojo player record
-     * @param \stdClass $user user record
-     * @return bool
-     */
-    public static function matches(string $subjectid, \stdClass $user): bool {
-        if ($subjectid === '') {
-            return false;
-        }
-        return $subjectid === self::subject_id($user) || $subjectid === self::legacy_subject_id($user);
     }
 
     /**
