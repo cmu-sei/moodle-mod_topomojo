@@ -53,19 +53,27 @@ require_sesskey();
 
 $id = required_param('id', PARAM_ALPHANUMEXT);
 
-// Require the session key - want to make sure that this isn't called
-// maliciously to keep a session alive longer than intended.
-if (!confirm_sesskey()) {
-    header('HTTP/1.1 403 Forbidden');
-    throw new moodle_exception('invalidsesskey');
+// The ticket signs the browser in to TopoMojo, so only the user whose lab this is gets one.
+$attempt = topomojo_get_open_attempt_for_gamespace($USER->id, $id);
+if (!$attempt) {
+    http_response_code(403);
+    echo json_encode([
+        'message' => get_string('ticketnoattempt', 'topomojo'),
+        'gamespace' => $id,
+    ]);
+    die;
 }
+
+$cm = get_coursemodule_from_instance('topomojo', $attempt->topomojoid, 0, false, MUST_EXIST);
+require_login($cm->course, false, $cm);
+require_capability('mod/topomojo:view', context_module::instance($cm->id));
 
 $response = [];
 
 $auth = setup();
 $result = get_ticket($auth);
 
-if (!$id || !$result) {
+if (!$result) {
     header('HTTP/1.1 500 Error');
     $response['message'] = "error with get_ticket";
     $response['gamespace'] = $id;

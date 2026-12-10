@@ -61,6 +61,7 @@ require_once($CFG->libdir . '/adminlib.php');
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_configure_api_client')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_get_attempt_by_gamespace')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_user_has_gamespace_attempt')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_get_open_attempt_for_gamespace')]
 final class locallib_test extends \advanced_testcase {
     /**
      * Test the API-key and external-manager configuration matrix.
@@ -749,5 +750,40 @@ final class locallib_test extends \advanced_testcase {
         $this->assertFalse(topomojo_user_has_gamespace_attempt($topomojo->id, $user->id, 'other-gamespace'));
         $this->assertFalse(topomojo_user_has_gamespace_attempt($topomojo->id, $otheruser->id, 'gamespace-id'));
         $this->assertFalse(topomojo_user_has_gamespace_attempt($other->id, $user->id, 'gamespace-id'));
+    }
+
+    /**
+     * Test the console ticket gate finds only the caller's own in-progress attempt.
+     */
+    public function test_get_open_attempt_for_gamespace(): void {
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $topomojo = $this->getDataGenerator()->create_module('topomojo', ['course' => $course->id]);
+        $user = $this->getDataGenerator()->create_user();
+        $otheruser = $this->getDataGenerator()->create_user();
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_topomojo');
+        $open = $generator->create_attempt($topomojo, $user, ['eventid' => 'gamespace-id']);
+        $generator->create_attempt($topomojo, $user, [
+            'eventid' => 'finished-gamespace',
+            'state' => topomojo_attempt::FINISHED,
+        ]);
+        $generator->create_attempt($topomojo, $user, [
+            'eventid' => 'abandoned-gamespace',
+            'state' => topomojo_attempt::ABANDONED,
+        ]);
+        // An attempt that never reached TopoMojo stores an empty gamespace ID.
+        $generator->create_attempt($topomojo, $user, ['eventid' => '']);
+
+        $attempt = topomojo_get_open_attempt_for_gamespace($user->id, 'gamespace-id');
+        $this->assertNotFalse($attempt);
+        $this->assertEquals($open->id, $attempt->id);
+
+        // Another user's gamespace, a gamespace with no attempt, and ended attempts are refused.
+        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($otheruser->id, 'gamespace-id'));
+        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($user->id, 'other-gamespace'));
+        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($user->id, 'finished-gamespace'));
+        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($user->id, 'abandoned-gamespace'));
+        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($user->id, ''));
     }
 }

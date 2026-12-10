@@ -1781,3 +1781,34 @@ function topomojo_user_has_gamespace_attempt($topomojoid, $userid, $gamespaceid)
         ]
     );
 }
+
+/**
+ * Finds the user's in-progress attempt for a gamespace.
+ *
+ * Gates the console ticket: only the user who owns a running lab gets a ticket for it.
+ *
+ * @param int $userid Moodle user ID.
+ * @param string $gamespaceid TopoMojo gamespace ID.
+ * @return stdClass|false The attempt, or false when the user has no in-progress attempt for it.
+ */
+function topomojo_get_open_attempt_for_gamespace($userid, $gamespaceid) {
+    global $DB;
+
+    // Attempts that never reached TopoMojo store an empty eventid, so an empty ID must not match them.
+    if ($gamespaceid === null || $gamespaceid === '') {
+        return false;
+    }
+
+    return $DB->get_record_select(
+        'topomojo_attempts',
+        'userid = :userid AND state = :state AND '
+            . $DB->sql_compare_text('eventid') . ' = ' . $DB->sql_compare_text(':eventid'),
+        [
+            'userid' => $userid,
+            'state' => \mod_topomojo\topomojo_attempt::INPROGRESS,
+            'eventid' => $gamespaceid,
+        ],
+        '*',
+        IGNORE_MULTIPLE
+    );
+}
