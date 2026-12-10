@@ -743,5 +743,17 @@ function xmldb_topomojo_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026090501, 'topomojo');
     }
 
+    if ($oldversion < 2026121000) {
+        // The cap on Tries per question was stored as maxattempts, a name that read as the
+        // lab attempt limit. Carry the site's value over to maxtries.
+        $maxattempts = get_config('topomojo', 'maxattempts');
+        if ($maxattempts !== false) {
+            set_config('maxtries', $maxattempts, 'topomojo');
+            unset_config('maxattempts', 'topomojo');
+        }
+
+        upgrade_mod_savepoint(true, 2026121000, 'topomojo');
+    }
+
     return true;
 }

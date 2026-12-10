@@ -26,9 +26,9 @@ namespace mod_topomojo;
 #[\PHPUnit\Framework\Attributes\CoversNothing]
 final class settings_test extends \advanced_testcase {
     /**
-     * A new activity starts with unlimited attempts, whatever Maximum Challenge Submissions is.
+     * A new activity starts with unlimited attempts, whatever Maximum Tries Per Question is.
      */
-    public function test_default_attempts_is_separate_from_maximum_challenge_submissions(): void {
+    public function test_default_attempts_is_separate_from_maximum_tries_per_question(): void {
         global $CFG, $PAGE;
         require_once($CFG->dirroot . '/course/modlib.php');
         require_once($CFG->dirroot . '/mod/topomojo/mod_form.php');
@@ -44,7 +44,7 @@ final class settings_test extends \advanced_testcase {
 
         $this->assertSame('0', get_config('topomojo', 'defaultattempts'));
 
-        set_config('maxattempts', 7, 'topomojo');
+        set_config('maxtries', 7, 'topomojo');
         $this->assertSame(0, $this->attempts_default_on_new_activity($course));
 
         set_config('defaultattempts', 3, 'topomojo');
