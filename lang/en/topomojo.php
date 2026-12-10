@@ -323,7 +323,7 @@ $string['invalid_points'] = 'Invalid point value';
 // Privacy.
 $string['privacy:metadata:core_question'] = 'The TopoMojo activity stores question responses in the question engine.';
 $string['privacy:metadata:topomojo'] = 'To start a lab, the user is registered as the player of a gamespace on the external TopoMojo server.';
-$string['privacy:metadata:topomojo:subjectid'] = 'The player identifier: the user\'s Keycloak subject id (their ID number) for OAuth 2 accounts when the site locks the ID number field, otherwise an id generated from the site and the user\'s Moodle id.';
+$string['privacy:metadata:topomojo:subjectid'] = 'The player identifier: the user\'s Keycloak subject id (their ID number) for OAuth 2 accounts when the site locks the ID number field and no other account shares it, otherwise an id generated from the site and the user\'s Moodle id.';
 $string['privacy:metadata:topomojo:subjectname'] = 'The user\'s full name, used as the player name.';
 $string['privacy:metadata:topomojo_attempts'] = 'Details of each attempt a user makes at a TopoMojo lab.';
 $string['privacy:metadata:topomojo_attempts:endtime'] = 'The time at which the gamespace for this attempt expires.';

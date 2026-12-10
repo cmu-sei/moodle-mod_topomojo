@@ -33,8 +33,9 @@ namespace mod_topomojo\local;
  *
  * When Moodle and TopoMojo share a Keycloak realm, the user's Keycloak sub (kept in idnumber for
  * oauth2 users) is also their TopoMojo user id, so it is used as is, provided the site locks the
- * ID number field against users editing it. Everyone else gets a UUIDv5 of the site identifier
- * and Moodle user id: stable, unique across Moodle sites, and not personal.
+ * ID number field against users editing it and no other account has the same ID number. Everyone
+ * else gets a UUIDv5 of the site identifier and Moodle user id: stable, unique across Moodle sites,
+ * and not personal.
  *
  * @package mod_topomojo
  */
@@ -48,6 +49,9 @@ class player_identity {
     /** @var string Pattern for a canonical, hyphenated UUID. */
     const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 
+    /** @var string Pattern for a Keycloak sub: a hyphenated UUID in lower case, as Keycloak writes them. */
+    const SUB_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
+
     /**
      * The id the user is registered under as a gamespace player.
      *
@@ -59,10 +63,10 @@ class player_identity {
         if (
             ($user->auth ?? '') === 'oauth2'
             && self::idnumber_is_locked()
-            && preg_match(self::UUID_PATTERN, $idnumber)
+            && preg_match(self::SUB_PATTERN, $idnumber)
             && !self::idnumber_is_shared($idnumber, (int) ($user->id ?? 0))
         ) {
-            return strtolower($idnumber);
+            return $idnumber;
         }
 
         global $CFG;
@@ -94,10 +98,11 @@ class player_identity {
      */
     private static function idnumber_is_shared(string $idnumber, int $userid): bool {
         global $DB;
-        // Exact matches only, so the idnumber index is used; Keycloak writes subs in lower case.
-        [$insql, $params] = $DB->get_in_or_equal(array_unique([$idnumber, strtolower($idnumber)]), SQL_PARAMS_NAMED);
-        $params['userid'] = $userid;
-        return $DB->record_exists_select('user', "deleted = 0 AND id <> :userid AND idnumber $insql", $params);
+        return $DB->record_exists_select(
+            'user',
+            'deleted = 0 AND id <> :userid AND idnumber = :idnumber',
+            ['userid' => $userid, 'idnumber' => $idnumber]
+        );
     }
 
     /**

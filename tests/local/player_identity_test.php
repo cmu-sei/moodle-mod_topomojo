@@ -43,7 +43,7 @@ final class player_identity_test extends \advanced_testcase {
     public function test_oauth2_user_with_a_uuid_idnumber_uses_the_keycloak_sub(): void {
         $this->resetAfterTest();
         set_config('field_lock_idnumber', 'locked', 'auth_oauth2');
-        $user = (object) ['id' => 5, 'auth' => 'oauth2', 'idnumber' => strtoupper(self::SUB)];
+        $user = (object) ['id' => 5, 'auth' => 'oauth2', 'idnumber' => self::SUB];
 
         $this->assertSame(self::SUB, player_identity::subject_id($user));
     }
@@ -83,6 +83,7 @@ final class player_identity_test extends \advanced_testcase {
             'oauth2 account with no idnumber' => ['oauth2', '', 'locked'],
             'oauth2 account with a free-text idnumber' => ['oauth2', 'student-42', 'locked'],
             'oauth2 account with an LDAP-federated sub' => ['oauth2', 'f:1a2b3c4d-0000-4000-8000-000000000000:alice', 'locked'],
+            'oauth2 account with an upper-case uuid' => ['oauth2', strtoupper(self::SUB), 'locked'],
             'user-editable idnumber' => ['oauth2', self::SUB, 'unlocked'],
             'idnumber editable while empty' => ['oauth2', self::SUB, 'unlockedifempty'],
         ];
