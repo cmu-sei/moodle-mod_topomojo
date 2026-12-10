@@ -106,7 +106,7 @@ final class settings_test extends \advanced_testcase {
     }
 
     /**
-     * Lab attempts allowed accepts only a whole number, 0 or more.
+     * Lab attempts allowed accepts only a whole number from 0 to 999999.
      */
     public function test_lab_attempts_must_be_a_whole_number(): void {
         global $CFG, $PAGE;
@@ -133,11 +133,11 @@ final class settings_test extends \advanced_testcase {
             'timeopen' => 0, 'timeclose' => 0, 'attempts' => -1,
             'preferredbehaviour' => 'deferredfeedback', 'workspaceid' => $topomojo->workspaceid, 'variant' => 1,
         ];
-        foreach (['-1', 'abc', '5x', '1.5', ''] as $refused) {
+        foreach (['-1', 'abc', '5x', '1.5', '', '1000000'] as $refused) {
             $submitted['attempts'] = $refused;
             $this->assertArrayHasKey('attempts', $form->validation($submitted, []), "'$refused' should be refused");
         }
-        foreach (['0', '3', 12] as $accepted) {
+        foreach (['0', '3', 12, '999999'] as $accepted) {
             $submitted['attempts'] = $accepted;
             $this->assertArrayNotHasKey('attempts', $form->validation($submitted, []), "'$accepted' should be accepted");
         }
