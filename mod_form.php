@@ -432,6 +432,12 @@ class mod_topomojo_mod_form extends moodleform_mod
         for ($i = 1; $i <= $maxtries; $i++) {
             $submissionoptions[$i] = $i;
         }
+        // Keep a value saved before the site cap was lowered. Without it the list has no
+        // matching option, shows Unlimited, and the next save removes the limit.
+        $storedtries = (int) ($this->current->submissions ?? 0);
+        if ($storedtries > $maxtries) {
+            $submissionoptions[$storedtries] = $storedtries;
+        }
 
         $mform->addElement(
             'select',
@@ -711,6 +717,9 @@ class mod_topomojo_mod_form extends moodleform_mod
             $data['timeclose'] < $data['timeopen']
         ) {
             $errors['timeclose'] = get_string('closebeforeopen', 'quiz');
+        }
+        if (isset($data['attempts']) && $data['attempts'] < 0) {
+            $errors['attempts'] = get_string('attemptsnegative', 'topomojo');
         }
         if (!empty($data['completionminattempts'])) {
             if ($data['attempts'] > 0 && $data['completionminattempts'] > $data['attempts']) {

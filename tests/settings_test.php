@@ -65,4 +65,76 @@ final class settings_test extends \advanced_testcase {
         $mform = $property->getValue($form);
         return (int) $mform->getElement('attempts')->getValue();
     }
+
+    /**
+     * Editing an activity shows its saved limits, even above the current site cap and default.
+     */
+    public function test_editing_keeps_the_saved_limits(): void {
+        global $CFG, $PAGE;
+        require_once($CFG->dirroot . '/course/modlib.php');
+        require_once($CFG->dirroot . '/mod/topomojo/mod_form.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        set_config('autocomplete', 2, 'topomojo');
+        set_config('defaultattempts', 0, 'topomojo');
+        set_config('maxtries', 5, 'topomojo');
+
+        $course = $this->getDataGenerator()->create_course();
+        $PAGE->set_course($course);
+        $topomojo = $this->getDataGenerator()->create_module(
+            'topomojo',
+            ['course' => $course->id, 'attempts' => 4, 'submissions' => 8]
+        );
+
+        $cm = get_coursemodule_from_instance('topomojo', $topomojo->id, $course->id, false, MUST_EXIST);
+        [$cm, $context, $module, $data, $cw] = get_moduleinfo_data($cm, $course);
+        $form = new \mod_topomojo_mod_form($data, $cw->section, $cm, $course);
+        $form->set_data($data);
+        // Loading an existing activity asks TopoMojo for its markdown, and no API is configured here.
+        $this->resetDebugging();
+
+        $property = new \ReflectionProperty(\moodleform::class, '_form');
+        $mform = $property->getValue($form);
+
+        $this->assertSame(4, (int) $mform->getElement('attempts')->getValue());
+
+        $tries = $mform->getElement('submissions');
+        $offered = array_map(fn($option) => (int) $option['attr']['value'], $tries->_options);
+        $this->assertSame([0, 1, 2, 3, 4, 5, 8], $offered);
+        $this->assertSame(['8'], array_map('strval', $tries->getValue()));
+    }
+
+    /**
+     * A negative number of lab attempts is refused.
+     */
+    public function test_negative_lab_attempts_is_refused(): void {
+        global $CFG, $PAGE;
+        require_once($CFG->dirroot . '/course/modlib.php');
+        require_once($CFG->dirroot . '/mod/topomojo/mod_form.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('autocomplete', 2, 'topomojo');
+
+        $course = $this->getDataGenerator()->create_course();
+        $PAGE->set_course($course);
+        $topomojo = $this->getDataGenerator()->create_module('topomojo', ['course' => $course->id]);
+        $cm = get_coursemodule_from_instance('topomojo', $topomojo->id, $course->id, false, MUST_EXIST);
+        [$cm, $context, $module, $data, $cw] = get_moduleinfo_data($cm, $course);
+        $form = new \mod_topomojo_mod_form($data, $cw->section, $cm, $course);
+
+        $submitted = [
+            'name' => 'Lab', 'modulename' => 'topomojo', 'course' => $course->id,
+            'instance' => $topomojo->id, 'coursemodule' => $cm->id, 'cmidnumber' => '',
+            'availabilityconditionsjson' => json_encode(\core_availability\tree::get_root_json([])),
+            'timeopen' => 0, 'timeclose' => 0, 'attempts' => -1,
+            'preferredbehaviour' => 'deferredfeedback', 'workspaceid' => $topomojo->workspaceid, 'variant' => 1,
+        ];
+        $this->assertArrayHasKey('attempts', $form->validation($submitted, []));
+
+        $submitted['attempts'] = 0;
+        $this->assertArrayNotHasKey('attempts', $form->validation($submitted, []));
+        // Validation also asks TopoMojo how many variants the workspace has, and no API is configured here.
+        $this->resetDebugging();
+    }
 }
