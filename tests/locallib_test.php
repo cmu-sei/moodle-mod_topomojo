@@ -809,4 +809,25 @@ final class locallib_test extends \advanced_testcase {
 
         $this->assertSame(['gs-new', 'gs-legacy'], $ids);
     }
+
+    /**
+     * Test that a gamespace with no player list does not hide the user's later gamespaces.
+     */
+    public function test_user_events_skips_a_gamespace_with_no_players(): void {
+        $this->resetAfterTest();
+        set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $sub = \mod_topomojo\local\player_identity::subject_id($user);
+
+        $client = $this->gamespace_client([
+            'gs-empty' => ['id' => 'gs-empty'],
+            'gs-mine' => ['id' => 'gs-mine', 'players' => [['subjectId' => $sub]]],
+        ]);
+
+        $ids = array_column(user_events($client, [['id' => 'gs-empty'], ['id' => 'gs-mine']]), 'id');
+
+        $this->assertDebuggingCalled('no players for this event gs-empty');
+        $this->assertSame(['gs-mine'], $ids);
+    }
 }

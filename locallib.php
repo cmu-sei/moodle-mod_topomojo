@@ -488,12 +488,12 @@ function user_events($client, $events) {
         }
 
         // debugging("returned array with " . count($r) . " elements", DEBUG_DEVELOPER);
-        $players = $r['players'];
+        $players = $r['players'] ?? null;
         // print_r($players);
 
         if (!is_array($players)) {
-            debugging("no players for this event " . $event->id, DEBUG_DEVELOPER);
-            return;
+            debugging("no players for this event " . $event['id'], DEBUG_DEVELOPER);
+            continue;
         }
         foreach ($players as $player) {
             // print_r($player);
