@@ -54,7 +54,7 @@ require_sesskey();
 $id = required_param('id', PARAM_ALPHANUMEXT);
 
 if (!topomojo_require_console_ticket_access($id)) {
-    http_response_code(403);
+    header('HTTP/1.1 403 Forbidden');
     echo json_encode([
         'message' => get_string('ticketnoattempt', 'topomojo'),
         'gamespace' => $id,

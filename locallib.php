@@ -1820,7 +1820,8 @@ function topomojo_get_open_attempt_for_gamespace($userid, $gamespaceid) {
  * for the gamespace gets one, and only while they can still view that attempt's activity.
  *
  * @param string $gamespaceid TopoMojo gamespace ID.
- * @return stdClass|false The attempt's course module, or false when the user has no in-progress attempt for it.
+ * @return stdClass|false The attempt's course module, or false when the user has no in-progress attempt for it
+ *                        or its activity no longer exists.
  * @throws require_login_exception When the user can no longer enter the attempt's course or activity.
  * @throws required_capability_exception When the user lacks mod/topomojo:view in the activity.
  */
@@ -1832,7 +1833,12 @@ function topomojo_require_console_ticket_access($gamespaceid) {
         return false;
     }
 
-    $cm = get_coursemodule_from_instance('topomojo', $attempt->topomojoid, 0, false, MUST_EXIST);
+    // The activity can be deleted while an attempt row still says in progress.
+    $cm = get_coursemodule_from_instance('topomojo', $attempt->topomojoid);
+    if (!$cm) {
+        return false;
+    }
+
     require_login($cm->course, false, $cm, false, true);
     require_capability('mod/topomojo:view', context_module::instance($cm->id));
 

@@ -897,4 +897,21 @@ final class locallib_test extends \advanced_testcase {
         $this->assertSame('one-time-ticket', get_ticket($client));
         $this->assertSame('https://topomojo.example.test/api/user/ticket', $client->url);
     }
+
+    /**
+     * Test a console ticket is refused, not an error, when the attempt's activity is gone.
+     */
+    public function test_require_console_ticket_access_refuses_missing_activity(): void {
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $topomojo = $this->getDataGenerator()->create_module('topomojo', ['course' => $course->id]);
+        $user = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $missing = (object) ['id' => $topomojo->id + 1000, 'workspaceid' => ''];
+        $this->getDataGenerator()->get_plugin_generator('mod_topomojo')
+            ->create_attempt($missing, $user, ['eventid' => 'gamespace-id']);
+        $this->setUser($user);
+
+        $this->assertFalse(topomojo_require_console_ticket_access('gamespace-id'));
+    }
 }
