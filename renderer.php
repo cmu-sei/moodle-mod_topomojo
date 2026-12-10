@@ -166,10 +166,13 @@ class mod_topomojo_renderer extends \plugin_renderer_base {
      * @return void
      */
     public function display_detail_max_deployed_labs($topomojo, $maxdeployedlabs, $currentdeployedcount, $markdown, $labnames) {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/topomojo/locallib.php');
+
         $data = new stdClass();
         $data->max_deployed_labs = $maxdeployedlabs;
         $data->current_deployed_count = $currentdeployedcount;
-        $data->is_max_reached = ($currentdeployedcount >= $maxdeployedlabs);
+        $data->is_max_reached = topomojo_active_lab_limit_reached((int) $currentdeployedcount, (int) $maxdeployedlabs);
         $data->markdown = $this->clean_markdown($markdown);
         $data->lab_names = $labnames;
 
