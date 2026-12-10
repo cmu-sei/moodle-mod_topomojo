@@ -105,6 +105,16 @@ final class player_identity_test extends \advanced_testcase {
         }
     }
 
+    public function test_manual_account_copying_a_sub_does_not_change_the_owner(): void {
+        $this->resetAfterTest();
+        set_config('field_lock_idnumber', 'locked', 'auth_oauth2');
+        $generator = $this->getDataGenerator();
+        $owner = $generator->create_user(['auth' => 'oauth2', 'idnumber' => self::SUB]);
+        $generator->create_user(['auth' => 'manual', 'idnumber' => self::SUB]);
+
+        $this->assertSame(self::SUB, player_identity::subject_id($owner));
+    }
+
     public function test_generated_ids_are_36_characters_and_unique_per_user(): void {
         $one = player_identity::subject_id((object) ['id' => 1]);
         $two = player_identity::subject_id((object) ['id' => 2]);

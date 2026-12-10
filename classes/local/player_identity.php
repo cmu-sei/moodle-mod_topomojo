@@ -87,10 +87,11 @@ class player_identity {
     }
 
     /**
-     * Whether another account has the same ID number.
+     * Whether another OAuth 2 account has the same ID number.
      *
      * Two accounts cannot both be the Keycloak user it names, so neither is trusted with it. This
-     * catches an ID number copied from a colleague before the field was locked.
+     * catches an ID number copied from a colleague before the field was locked. Other auth types
+     * are left out: their ID numbers stay editable, so they must not be able to change anyone's id.
      *
      * @param string $idnumber the ID number
      * @param int $userid the user it belongs to
@@ -100,7 +101,7 @@ class player_identity {
         global $DB;
         return $DB->record_exists_select(
             'user',
-            'deleted = 0 AND id <> :userid AND idnumber = :idnumber',
+            "deleted = 0 AND auth = 'oauth2' AND id <> :userid AND idnumber = :idnumber",
             ['userid' => $userid, 'idnumber' => $idnumber]
         );
     }
