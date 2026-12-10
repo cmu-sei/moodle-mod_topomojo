@@ -60,6 +60,7 @@ class player_identity {
             ($user->auth ?? '') === 'oauth2'
             && self::idnumber_is_locked()
             && preg_match(self::UUID_PATTERN, $idnumber)
+            && !self::idnumber_is_shared($idnumber, (int) ($user->id ?? 0))
         ) {
             return strtolower($idnumber);
         }
@@ -79,6 +80,24 @@ class player_identity {
      */
     public static function idnumber_is_locked(): bool {
         return get_config('auth_oauth2', 'field_lock_idnumber') === 'locked';
+    }
+
+    /**
+     * Whether another account has the same ID number.
+     *
+     * Two accounts cannot both be the Keycloak user it names, so neither is trusted with it. This
+     * catches an ID number copied from a colleague before the field was locked.
+     *
+     * @param string $idnumber the ID number
+     * @param int $userid the user it belongs to
+     * @return bool
+     */
+    private static function idnumber_is_shared(string $idnumber, int $userid): bool {
+        global $DB;
+        // Exact matches only, so the idnumber index is used; Keycloak writes subs in lower case.
+        [$insql, $params] = $DB->get_in_or_equal(array_unique([$idnumber, strtolower($idnumber)]), SQL_PARAMS_NAMED);
+        $params['userid'] = $userid;
+        return $DB->record_exists_select('user', "deleted = 0 AND id <> :userid AND idnumber $insql", $params);
     }
 
     /**

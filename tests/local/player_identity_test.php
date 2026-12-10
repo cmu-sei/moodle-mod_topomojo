@@ -88,6 +88,22 @@ final class player_identity_test extends \advanced_testcase {
         ];
     }
 
+    public function test_idnumber_shared_by_two_accounts_is_not_trusted(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        set_config('field_lock_idnumber', 'locked', 'auth_oauth2');
+        $generator = $this->getDataGenerator();
+        $owner = $generator->create_user(['auth' => 'oauth2', 'idnumber' => self::SUB]);
+        $copier = $generator->create_user(['auth' => 'oauth2', 'idnumber' => self::SUB]);
+
+        foreach ([$owner, $copier] as $user) {
+            $this->assertSame(
+                player_identity::uuid_v5(player_identity::NAMESPACE_UUID, $CFG->siteidentifier . '/' . $user->id),
+                player_identity::subject_id($user)
+            );
+        }
+    }
+
     public function test_generated_ids_are_36_characters_and_unique_per_user(): void {
         $one = player_identity::subject_id((object) ['id' => 1]);
         $two = player_identity::subject_id((object) ['id' => 2]);
