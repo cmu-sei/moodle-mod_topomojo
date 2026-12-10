@@ -64,6 +64,7 @@ require_once($CFG->libdir . '/adminlib.php');
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_get_open_attempt_for_gamespace')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_require_console_ticket_access')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('get_ticket')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_active_lab_limit_reached')]
 final class locallib_test extends \advanced_testcase {
     /**
      * Test the API-key and external-manager configuration matrix.
@@ -915,5 +916,32 @@ final class locallib_test extends \advanced_testcase {
         $this->setUser($user);
 
         $this->assertFalse(topomojo_require_console_ticket_access('gamespace-id'));
+    }
+
+    /**
+     * Maximum Active Labs blocks at the limit, and 0 means no limit.
+     *
+     * @param int $activelabs
+     * @param int $maxactivelabs
+     * @param bool $expected
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('active_lab_limit_provider')]
+    public function test_active_lab_limit_reached(int $activelabs, int $maxactivelabs, bool $expected): void {
+        $this->assertSame($expected, topomojo_active_lab_limit_reached($activelabs, $maxactivelabs));
+    }
+
+    /**
+     * Data provider for test_active_lab_limit_reached.
+     *
+     * @return array
+     */
+    public static function active_lab_limit_provider(): array {
+        return [
+            'unlimited, nothing running' => [0, 0, false],
+            'unlimited, many running' => [25, 0, false],
+            'below the limit' => [1, 2, false],
+            'at the limit' => [2, 2, true],
+            'above the limit' => [3, 2, true],
+        ];
     }
 }
