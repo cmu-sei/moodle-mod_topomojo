@@ -745,12 +745,10 @@ function xmldb_topomojo_upgrade($oldversion) {
 
     if ($oldversion < 2026121000) {
         // The cap on Tries per question was stored as maxattempts, a name that read as the
-        // lab attempt limit. Carry the site's value over to maxtries.
-        $maxattempts = get_config('topomojo', 'maxattempts');
-        if ($maxattempts !== false) {
-            set_config('maxtries', $maxattempts, 'topomojo');
-            unset_config('maxattempts', 'topomojo');
-        }
+        // lab attempt limit, and it doubled as the default for Lab attempts allowed. Carry the
+        // site's value over to the two settings that replace it.
+        require_once(__DIR__ . '/upgradelib.php');
+        mod_topomojo_split_maxattempts_setting();
 
         upgrade_mod_savepoint(true, 2026121000, 'topomojo');
     }
