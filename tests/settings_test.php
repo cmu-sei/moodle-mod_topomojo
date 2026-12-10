@@ -121,25 +121,48 @@ final class settings_test extends \advanced_testcase {
         $topomojo = $this->getDataGenerator()->create_module('topomojo', ['course' => $course->id]);
         $cm = get_coursemodule_from_instance('topomojo', $topomojo->id, $course->id, false, MUST_EXIST);
         [$cm, $context, $module, $data, $cw] = get_moduleinfo_data($cm, $course);
+
+        // Go through a real submission: the form cleans each value by its type before validation
+        // runs, so calling validation() directly would not show what an instructor's typo does.
+        foreach (['-1', 'abc', '5x', '1.5', '', '1000000'] as $refused) {
+            $this->assertNotEmpty($this->attempts_error_when_submitted($data, $cw, $cm, $course, $refused), "'$refused'");
+        }
+        foreach (['0', '3', '999999', ' 7 '] as $accepted) {
+            $this->assertEmpty($this->attempts_error_when_submitted($data, $cw, $cm, $course, $accepted), "'$accepted'");
+        }
+    }
+
+    /**
+     * Submits the edit form with the given Lab attempts allowed value and returns that field's error.
+     *
+     * @param \stdClass $data The activity's current form data.
+     * @param \stdClass $cw The course section record.
+     * @param \stdClass $cm The course module record.
+     * @param \stdClass $course The course.
+     * @param string $attempts What the instructor typed.
+     * @return string The validation error on the field, or an empty string.
+     */
+    private function attempts_error_when_submitted(
+        \stdClass $data,
+        \stdClass $cw,
+        \stdClass $cm,
+        \stdClass $course,
+        string $attempts
+    ): string {
+        $submitted = [
+            'attempts' => $attempts, 'name' => 'Lab', 'modulename' => 'topomojo', 'course' => $course->id,
+            'instance' => $data->instance, 'coursemodule' => $cm->id, 'cmidnumber' => '', 'visible' => 1,
+            'availabilityconditionsjson' => json_encode(\core_availability\tree::get_root_json([])),
+            'preferredbehaviour' => 'deferredfeedback', 'workspaceid' => $data->workspaceid, 'variant' => 1,
+        ];
+        \mod_topomojo_mod_form::mock_submit($submitted, [], 'post', 'mod_topomojo_mod_form');
         $form = new \mod_topomojo_mod_form($data, $cw->section, $cm, $course);
+        $form->is_validated();
         // Building the edit form for an existing activity asks TopoMojo for the workspace's variants,
         // and no API is configured here.
         $this->resetDebugging();
 
-        $submitted = [
-            'name' => 'Lab', 'modulename' => 'topomojo', 'course' => $course->id,
-            'instance' => $topomojo->id, 'coursemodule' => $cm->id, 'cmidnumber' => '',
-            'availabilityconditionsjson' => json_encode(\core_availability\tree::get_root_json([])),
-            'timeopen' => 0, 'timeclose' => 0, 'attempts' => -1,
-            'preferredbehaviour' => 'deferredfeedback', 'workspaceid' => $topomojo->workspaceid, 'variant' => 1,
-        ];
-        foreach (['-1', 'abc', '5x', '1.5', '', '1000000'] as $refused) {
-            $submitted['attempts'] = $refused;
-            $this->assertArrayHasKey('attempts', $form->validation($submitted, []), "'$refused' should be refused");
-        }
-        foreach (['0', '3', 12, '999999'] as $accepted) {
-            $submitted['attempts'] = $accepted;
-            $this->assertArrayNotHasKey('attempts', $form->validation($submitted, []), "'$accepted' should be accepted");
-        }
+        $property = new \ReflectionProperty(\moodleform::class, '_form');
+        return (string) $property->getValue($form)->getElementError('attempts');
     }
 }

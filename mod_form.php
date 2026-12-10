@@ -352,7 +352,9 @@ class mod_topomojo_mod_form extends moodleform_mod
         // Question caps the Tries per question list below and says nothing about how
         // many times a lab can be launched.
         $mform->addElement('text', 'attempts', get_string('attemptsallowed', 'topomojo'));
-        $mform->setType('attempts', PARAM_INT);
+        // Kept raw so that validation() sees what was typed: PARAM_INT would turn a typo
+        // into 0, which means unlimited, before validation runs.
+        $mform->setType('attempts', PARAM_RAW_TRIMMED);
         $mform->setDefault('attempts', (int) get_config('topomojo', 'defaultattempts'));
         $mform->addHelpButton('attempts', 'attemptsallowed', 'topomojo');
 
@@ -718,8 +720,7 @@ class mod_topomojo_mod_form extends moodleform_mod
         ) {
             $errors['timeclose'] = get_string('closebeforeopen', 'quiz');
         }
-        // The values reach validation uncleaned, and PARAM_INT would later turn a typo into 0,
-        // which means unlimited. Accept only a whole number that fits the six-digit column.
+        // Accept only a whole number that fits the six-digit column.
         if (isset($data['attempts']) && !preg_match('/^\d{1,6}$/', trim((string) $data['attempts']))) {
             $errors['attempts'] = get_string('attemptsinvalid', 'topomojo');
         }
@@ -766,6 +767,11 @@ class mod_topomojo_mod_form extends moodleform_mod
             if (empty($data->completionminattemptsenabled) || !$autocompletion) {
                 $data->completionminattempts = 0;
             }
+        }
+
+        if (isset($data->attempts)) {
+            // Validated as digits only; the field is typed raw so that validation sees it.
+            $data->attempts = (int) $data->attempts;
         }
 
         if (!$data->workspaceid) {
