@@ -85,6 +85,7 @@ final class player_identity_test extends \advanced_testcase {
             'oauth2 account with an LDAP-federated sub' => ['oauth2', 'f:1a2b3c4d-0000-4000-8000-000000000000:alice', 'locked'],
             'oauth2 account with an upper-case uuid' => ['oauth2', strtoupper(self::SUB), 'locked'],
             'oauth2 account with a padded uuid' => ['oauth2', ' ' . self::SUB, 'locked'],
+            'oauth2 account with a trailing newline' => ['oauth2', self::SUB . "\n", 'locked'],
             'user-editable idnumber' => ['oauth2', self::SUB, 'unlocked'],
             'idnumber editable while empty' => ['oauth2', self::SUB, 'unlockedifempty'],
         ];

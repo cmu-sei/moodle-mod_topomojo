@@ -47,7 +47,7 @@ class player_identity {
     const MAX_NAME_LENGTH = 64;
 
     /** @var string Pattern for a Keycloak sub: a hyphenated UUID in lower case, as Keycloak writes them. */
-    const SUB_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
+    const SUB_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D';
 
     /**
      * The id the user is registered under as a gamespace player.
