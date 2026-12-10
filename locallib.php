@@ -491,16 +491,13 @@ function user_events($client, $events) {
         $players = $r['players'];
         // print_r($players);
 
-        $subjectid = explode("@", $USER->email)[0];
-        // echo "<br>subjectid $subjectid<br>";
-
         if (!is_array($players)) {
             debugging("no players for this event " . $event->id, DEBUG_DEVELOPER);
             return;
         }
         foreach ($players as $player) {
             // print_r($player);
-            if ($player['subjectId'] == $subjectid) {
+            if (\mod_topomojo\local\player_identity::matches((string) ($player['subjectId'] ?? ''), $USER)) {
                 // echo "found user";
                 array_push($userevents, $r);
             }

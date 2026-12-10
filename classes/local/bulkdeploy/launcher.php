@@ -105,10 +105,6 @@ class launcher {
         foreach ($batch as $entry) {
             $rowid = $entry['rowid'];
             $user = $entry['user'];
-            if (empty($user->email)) {
-                $this->repo->set_user_status($rowid, user_status::SKIPPED, 'user has no email address');
-                continue;
-            }
             $payload = payload_builder::build($topomojo->workspaceid, $topomojo, $user);
             $apicalls[] = [
                 'method'  => 'POST',

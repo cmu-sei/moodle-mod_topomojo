@@ -159,24 +159,31 @@ final class launcher_test extends \advanced_testcase {
         $this->assertSame('gs-2', $after[1]->gamespaceid);
     }
 
-    public function test_user_with_no_email_is_skipped_before_api_call(): void {
+    public function test_user_with_no_email_is_launched(): void {
+        global $DB;
         $this->resetAfterTest();
+        [$topomojo, $student] = $this->activity_and_student();
+        $DB->set_field('user', 'email', '', ['id' => $student->id]);
+        $student = $DB->get_record('user', ['id' => $student->id]);
         $repo = new job_repository();
-        $jobid = $repo->create_job(1, 1, 1, 1, null, [10]);
+        $jobid = $repo->create_job($topomojo->id, 1, 1, 1, null, [$student->id]);
         $row = array_values($repo->get_user_rows($jobid))[0];
 
         $fake = new fake_curl_multi_client();
+        $fake->queue('POST', 'https://api/gamespace', new curl_response(200, 0, json_encode(['id' => 'gs-1'])));
+        $fake->queue('GET', 'https://api/gamespace/gs-1', $this->gamespace_response('gs-1', true, true));
 
         $launcher = new launcher($repo, $fake, 'https://api', [], 60, 1, 600);
-        $launcher->run_batch($jobid, [
-            ['rowid' => $row->id, 'user' => (object) ['email' => '', 'username' => 'x']],
-        ], $this->topomojo());
+        $launcher->run_batch($jobid, [['rowid' => $row->id, 'user' => $student]], $topomojo);
+        // The stub activity has no challenge to import questions from; that notice is not under test.
+        $this->resetDebugging();
 
         $after = $repo->get_user_rows($jobid);
         $r = reset($after);
-        $this->assertSame(user_status::SKIPPED, $r->status);
-        $this->assertStringContainsString('email', $r->errormessage);
-        $this->assertSame([], $fake->log);
+        $this->assertSame(user_status::READY, $r->status);
+        $body = json_decode($fake->log[0]['body']);
+        $this->assertSame(\mod_topomojo\local\player_identity::subject_id($student), $body->players[0]->subjectId);
+        $this->assertSame(fullname($student), $body->players[0]->subjectName);
     }
 
     public function test_post_500_marks_failed(): void {
