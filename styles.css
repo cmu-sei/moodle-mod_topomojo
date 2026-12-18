@@ -212,7 +212,10 @@
     width: 100%;
 }
 
-.mod-topomojo-users-table th {
+/* As flexible_table, the users table also has Bootstrap's .table class, whose cell rule is as
+   specific as a plain "th" selector and paints header cells with --bs-table-bg. */
+.mod-topomojo-users-table th,
+.mod-topomojo-users-table.table > thead > tr > th {
     font-weight: bold;
     background-color: var(--topomojo-tertiary-surface, var(--bs-tertiary-bg, #f5f5f5));
 }
