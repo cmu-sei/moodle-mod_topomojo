@@ -132,6 +132,31 @@ function build_topomojo_invite_url($launchpointurl, $code) {
 }
 
 /**
+ * Builds a TopoMojo launch page URL that signs in with a one-time ticket.
+ *
+ * TopoMojo's launch page address is its own setting, so the base comes from a launchpoint URL TopoMojo
+ * returned at registration, with its expired ticket dropped. Without one it falls back to the TopoMojo
+ * Base URL followed by /lp/.
+ *
+ * @param string|null $launchpointurl A launchpoint URL TopoMojo returned for the gamespace, or null.
+ * @param string $ticket One-time ticket for the player.
+ * @param string $gamespaceid TopoMojo gamespace ID.
+ * @return string The launch page URL.
+ */
+function build_topomojo_launchpoint_url($launchpointurl, $ticket, $gamespaceid) {
+    if (empty($launchpointurl)) {
+        $launchpointurl = get_topomojo_base_url() . '/lp/';
+    }
+
+    $url = new moodle_url($launchpointurl);
+    $url->remove_all_params();
+    $url->param('t', $ticket);
+    $url->param('g', $gamespaceid);
+
+    return $url->out(false);
+}
+
+/**
  * Validates the authentication settings used by the TopoMojo integration.
  *
  * API-key authentication uses Moodle's standard curl client, which does not
@@ -924,47 +949,92 @@ function check_conflicting_gamespace($topomojoid, $workspaceid) {
 }
 
 /**
- * Retrieves a ticket from the TopoMojo API for the current user.
+ * Gets the one-time ticket a user's console button signs in to TopoMojo with.
  *
- * This function sends a GET request to the TopoMojo API to obtain a ticket associated with the current user.
- * It handles the request using the provided HTTP client and processes the response. If the response code is
- * 200, it returns the ticket. If the response code is 500, it logs debugging information. If the response
- * cannot be decoded or if there is an error, the function returns `null`.
+ * Normally the ticket is for the user's own player in the gamespace. With the legacy console ticket setting on,
+ * for TopoMojo older than 2.13.0, it is for Moodle's own TopoMojo account instead. Callers must check that the
+ * user owns the gamespace first.
  *
  * @param curl $client An instance of the curl class used for making HTTP requests.
- *
- * @return string|null The ticket if the request is successful and the response code is 200, or `null` if
- *                     the request fails or the response cannot be decoded.
+ * @param string $gamespaceid TopoMojo gamespace ID.
+ * @param stdClass $user The Moodle user the ticket is for.
+ * @return string|null The ticket, or null when TopoMojo refuses or the request fails.
  */
-function get_ticket($client) {
+function topomojo_get_console_ticket($client, $gamespaceid, $user) {
+    if (get_config('topomojo', 'legacyconsoleticket')) {
+        return get_legacy_ticket($client);
+    }
+    return get_ticket($client, $gamespaceid, \mod_topomojo\local\player_identity::subject_id($user));
+}
+
+/**
+ * Gets a one-time ticket for Moodle's own TopoMojo account.
+ *
+ * Only used with the legacy console ticket setting, for TopoMojo older than 2.13.0. The ticket signs in as
+ * the account Moodle calls TopoMojo with, which is usually an administrator.
+ *
+ * @param curl $client An instance of the curl class used for making HTTP requests.
+ * @return string|null The ticket, or null when the request fails.
+ */
+function get_legacy_ticket($client) {
+    if ($client == null) {
+        debugging('error with client in get_legacy_ticket', DEBUG_DEVELOPER);
+        return null;
+    }
+
+    $url = get_topomojo_api_url() . '/user/ticket';
+    $response = $client->get($url);
+
+    if ($client->info['http_code'] !== 200) {
+        debugging('response code ' . $client->info['http_code'] . " for $url", DEBUG_DEVELOPER);
+        return null;
+    }
+
+    $r = json_decode($response);
+    if (!$r || empty($r->ticket)) {
+        return null;
+    }
+
+    return $r->ticket;
+}
+
+/**
+ * Gets a one-time TopoMojo ticket that signs in as a gamespace's player.
+ *
+ * Asks TopoMojo's gamespace ticket route (TopoMojo 2.13.0 and later) for a ticket for the player whose
+ * subject id is given. TopoMojo refuses when that subject is not one of the gamespace's players or the
+ * gamespace has ended, so the ticket can only ever act as that player, never as Moodle's own account.
+ * Callers must check that the Moodle user owns the gamespace first.
+ *
+ * @param curl $client An instance of the curl class used for making HTTP requests.
+ * @param string $gamespaceid TopoMojo gamespace ID.
+ * @param string $subjectid Subject id the player is registered under, from player_identity::subject_id().
+ *
+ * @return string|null The ticket, or null when TopoMojo refuses or the request fails.
+ */
+function get_ticket($client, $gamespaceid, $subjectid) {
 
     if ($client == null) {
         debugging('error with client in get_ticket', DEBUG_DEVELOPER);
-        return;
+        return null;
     }
 
-    // Web request.
-    $url = get_topomojo_api_url() . "/user/ticket";
-    // echo "POST $url<br>";
+    $url = get_topomojo_api_url() . '/gamespace/' . rawurlencode($gamespaceid) . '/ticket?subjectId='
+        . rawurlencode($subjectid);
 
-    $response = $client->get($url);
+    $response = $client->post($url);
 
-    // echo "response:<br><pre>$response</pre>";
+    if ($client->info['http_code'] !== 200) {
+        debugging('response code ' . $client->info['http_code'] . " for $url", DEBUG_DEVELOPER);
+        return null;
+    }
+
     $r = json_decode($response);
-    if (!$r) {
-        // echo "could not decode json<br>";
-        return;
+    if (!$r || empty($r->ticket)) {
+        return null;
     }
 
-    // Success.
-    if ($client->info['http_code'] === 200) {
-        return $r->ticket;
-    }
-    if ($client->info['http_code'] === 500) {
-        // echo "response code ". $client->info['http_code'] . "<br>";
-        debugging('response code ' . $client->info['http_code'], DEBUG_DEVELOPER);
-    }
-    return;
+    return $r->ticket;
 }
 
 /**
@@ -1792,15 +1862,23 @@ function topomojo_user_has_gamespace_attempt($topomojoid, $userid, $gamespaceid)
 }
 
 /**
- * Finds the user's in-progress attempt for a gamespace.
+ * Finds the user's attempt for a gamespace that is still running.
  *
- * Gates the console ticket: only the user who owns a running lab gets a ticket for it.
+ * Gates the console ticket: only the user who owns a running lab gets a ticket for it. That is an
+ * in-progress attempt, or a finished one whose end time has not passed, because submitting the
+ * questions leaves the lab running and view.php keeps showing it. An abandoned attempt never
+ * qualifies.
+ *
+ * A finished attempt can also be a lab that was ended early, which keeps its future end time. That
+ * is safe only because TopoMojo's gamespace ticket route refuses an ended gamespace. A legacy
+ * console ticket is Moodle's own account and TopoMojo checks nothing, so under the legacy setting
+ * only an in-progress attempt qualifies.
  *
  * @param int $userid Moodle user ID.
  * @param string $gamespaceid TopoMojo gamespace ID.
- * @return stdClass|false The attempt, or false when the user has no in-progress attempt for it.
+ * @return stdClass|false The attempt, or false when the user has no running lab for it.
  */
-function topomojo_get_open_attempt_for_gamespace($userid, $gamespaceid) {
+function topomojo_get_live_attempt_for_gamespace($userid, $gamespaceid) {
     global $DB;
 
     // Attempts that never reached TopoMojo store an empty eventid, so an empty ID must not match them.
@@ -1808,13 +1886,19 @@ function topomojo_get_open_attempt_for_gamespace($userid, $gamespaceid) {
         return false;
     }
 
+    $statesql = get_config('topomojo', 'legacyconsoleticket')
+        ? 'state = :inprogress'
+        : '(state = :inprogress OR (state = :finished AND endtime > :now))';
+
     return $DB->get_record_select(
         'topomojo_attempts',
-        'userid = :userid AND state = :state AND '
+        'userid = :userid AND ' . $statesql . ' AND '
             . $DB->sql_compare_text('eventid') . ' = ' . $DB->sql_compare_text(':eventid'),
         [
             'userid' => $userid,
-            'state' => \mod_topomojo\topomojo_attempt::INPROGRESS,
+            'inprogress' => \mod_topomojo\topomojo_attempt::INPROGRESS,
+            'finished' => \mod_topomojo\topomojo_attempt::FINISHED,
+            'now' => time(),
             'eventid' => $gamespaceid,
         ],
         '*',
@@ -1825,11 +1909,12 @@ function topomojo_get_open_attempt_for_gamespace($userid, $gamespaceid) {
 /**
  * Checks that the current user may have a console ticket for a gamespace.
  *
- * The ticket signs the browser in to TopoMojo, so only the user who owns an in-progress attempt
- * for the gamespace gets one, and only while they can still view that attempt's activity.
+ * The ticket signs the browser in to TopoMojo, so only the user who owns a running lab for the
+ * gamespace gets one (see topomojo_get_live_attempt_for_gamespace()), and only while they can still
+ * view that attempt's activity.
  *
  * @param string $gamespaceid TopoMojo gamespace ID.
- * @return stdClass|false The attempt's course module, or false when the user has no in-progress attempt for it
+ * @return stdClass|false The attempt's course module, or false when the user has no running lab for it
  *                        or its activity no longer exists.
  * @throws require_login_exception When the user can no longer enter the attempt's course or see its activity,
  *                                 which includes losing mod/topomojo:view.
@@ -1839,7 +1924,7 @@ function topomojo_get_open_attempt_for_gamespace($userid, $gamespaceid) {
 function topomojo_require_console_ticket_access($gamespaceid) {
     global $USER;
 
-    $attempt = topomojo_get_open_attempt_for_gamespace($USER->id, $gamespaceid);
+    $attempt = topomojo_get_live_attempt_for_gamespace($USER->id, $gamespaceid);
     if (!$attempt) {
         return false;
     }

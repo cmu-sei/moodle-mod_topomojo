@@ -30,9 +30,10 @@ The **TopoMojo Plugin for Moodle** is an activity plugin that integrates TopoMoj
 ## Requirements
 
 1. Moodle 5.0 or above.
-2. TopoMojo deployed and operational.
-3. [TopoMojo Question Type plugin](https://github.com/cmu-sei/moodle-qtype_mojomatch) installed.
-4. [TopoMojo Question Behavior plugin](https://github.com/cmu-sei/moodle-qbehaviour_mojomatch) installed.
+2. TopoMojo deployed and operational. Version 2.13.0 or later is recommended: console tickets use its gamespace ticket route, which signs the student in as their own player. On older TopoMojo, turn on **Use legacy console tickets** (see below).
+3. On TopoMojo 2.13.0 or later, Moodle's TopoMojo account must have the TopoMojo **Administrator** role. That account is the user that owns the API key or, without an API key, Moodle's connected OAuth2 system account. TopoMojo 2.13.0 only lets an administrator register gamespaces for other players and issue console tickets for them. Set the role in TopoMojo's user administration, or through the identity provider's role mapping if TopoMojo takes roles from it. Older TopoMojo doesn't need the Administrator role to register gamespaces. With legacy console tickets, students sign in as this account, so use the least-privileged account that works.
+4. [TopoMojo Question Type plugin](https://github.com/cmu-sei/moodle-qtype_mojomatch) installed.
+5. [TopoMojo Question Behavior plugin](https://github.com/cmu-sei/moodle-qbehaviour_mojomatch) installed.
 
 ## Installation
 
@@ -86,6 +87,8 @@ By default, all of these fields are empty and should be completed during the set
 **TopoMojo API Base URL:** The API endpoint URL for the TopoMojo server (e.g., `https://topomojo.example.com/api`).
 
 **TopoMojo Base URL:** The base URL of the TopoMojo server used for linking and embedding (e.g., `https://topomojo.example.com`).
+
+**Use legacy console tickets:** Only for TopoMojo older than 2.13.0, which has no gamespace ticket route. VM console tickets then sign in to TopoMojo as Moodle's own TopoMojo account, instead of as the student, so a student holding one can reach other labs. If that account is a TopoMojo administrator, the student gets an administrator session. Leave it off on TopoMojo 2.13.0 or later.
 
 **Enable External API Key:** If the use of the Oauth2 system account is not desired, check this option to enable the use of an API key. **Enable External Manager User must also be enabled, and the associated Manager Name must be entered.**
 
@@ -215,7 +218,7 @@ Students can begin faster because lab VMs may already be available when they ope
 
 #### Monitoring Deployment Status
 
-The status page updates automatically while deployments are in progress. The table shows each lab's status, its current or last gamespace ID, and its scheduled time when applicable.
+Manage Deployments updates automatically while deployments are in progress. The table shows each lab's status, its current or last gamespace ID, and its scheduled time when applicable.
 
 | Status | Meaning |
 | ------ | ------- |
@@ -223,6 +226,8 @@ The status page updates automatically while deployments are in progress. The tab
 | Pending | Lab is starting up |
 | Scheduled | Lab will deploy at the listed scheduled time |
 | Failed | Lab deployment did not complete successfully |
+
+For a failed lab, the help icon next to **Failed** shows why. *HTTP 403* means TopoMojo refused Moodle's TopoMojo account. The account must be able to use the workspace, and on TopoMojo 2.13.0 or later it must have the TopoMojo **Administrator** role (see [Requirements](#requirements)).
 
 ![Deployment status page showing pending, active, and scheduled labs with gamespace IDs and scheduled times](img/deployment-status.png)
 

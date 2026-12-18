@@ -65,11 +65,11 @@ if (!topomojo_require_console_ticket_access($id)) {
 $response = [];
 
 $auth = setup();
-$result = get_ticket($auth);
+$result = topomojo_get_console_ticket($auth, $id, $USER);
 
 if (!$result) {
     header('HTTP/1.1 500 Error');
-    $response['message'] = "error with get_ticket";
+    $response['message'] = get_string('consolenoticket', 'topomojo');
     $response['gamespace'] = $id;
 } else {
     header('HTTP/1.1 200 OK');

@@ -27,7 +27,7 @@ namespace mod_topomojo\local\bulkdeploy;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Verifies capability gating on bulkdeploy.php and status.php.
+ * Verifies the capability that gates bulk deployment on the manage deployments page.
  * @package mod_topomojo
  */
 final class access_test extends \advanced_testcase {
