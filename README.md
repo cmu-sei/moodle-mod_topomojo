@@ -30,7 +30,7 @@ The **TopoMojo Plugin for Moodle** is an activity plugin that integrates TopoMoj
 ## Requirements
 
 1. Moodle 5.0 or above.
-2. TopoMojo deployed and operational.
+2. TopoMojo 2.13.0 or later deployed and operational. Console tickets use its gamespace ticket route.
 3. [TopoMojo Question Type plugin](https://github.com/cmu-sei/moodle-qtype_mojomatch) installed.
 4. [TopoMojo Question Behavior plugin](https://github.com/cmu-sei/moodle-qbehaviour_mojomatch) installed.
 

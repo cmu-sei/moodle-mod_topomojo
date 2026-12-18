@@ -924,47 +924,42 @@ function check_conflicting_gamespace($topomojoid, $workspaceid) {
 }
 
 /**
- * Retrieves a ticket from the TopoMojo API for the current user.
+ * Gets a one-time TopoMojo ticket that signs in as a gamespace's player.
  *
- * This function sends a GET request to the TopoMojo API to obtain a ticket associated with the current user.
- * It handles the request using the provided HTTP client and processes the response. If the response code is
- * 200, it returns the ticket. If the response code is 500, it logs debugging information. If the response
- * cannot be decoded or if there is an error, the function returns `null`.
+ * Asks TopoMojo's gamespace ticket route (TopoMojo 2.13.0 and later) for a ticket for the player whose
+ * subject id is given. TopoMojo refuses when that subject is not one of the gamespace's players or the
+ * gamespace has ended, so the ticket can only ever act as that player, never as Moodle's own account.
+ * Callers must check that the Moodle user owns the gamespace first.
  *
  * @param curl $client An instance of the curl class used for making HTTP requests.
+ * @param string $gamespaceid TopoMojo gamespace ID.
+ * @param string $subjectid Subject id the player is registered under, from player_identity::subject_id().
  *
- * @return string|null The ticket if the request is successful and the response code is 200, or `null` if
- *                     the request fails or the response cannot be decoded.
+ * @return string|null The ticket, or null when TopoMojo refuses or the request fails.
  */
-function get_ticket($client) {
+function get_ticket($client, $gamespaceid, $subjectid) {
 
     if ($client == null) {
         debugging('error with client in get_ticket', DEBUG_DEVELOPER);
-        return;
+        return null;
     }
 
-    // Web request.
-    $url = get_topomojo_api_url() . "/user/ticket";
-    // echo "POST $url<br>";
+    $url = get_topomojo_api_url() . '/gamespace/' . rawurlencode($gamespaceid) . '/ticket?subjectId='
+        . rawurlencode($subjectid);
 
-    $response = $client->get($url);
+    $response = $client->post($url);
 
-    // echo "response:<br><pre>$response</pre>";
+    if ($client->info['http_code'] !== 200) {
+        debugging('response code ' . $client->info['http_code'] . " for $url", DEBUG_DEVELOPER);
+        return null;
+    }
+
     $r = json_decode($response);
-    if (!$r) {
-        // echo "could not decode json<br>";
-        return;
+    if (!$r || empty($r->ticket)) {
+        return null;
     }
 
-    // Success.
-    if ($client->info['http_code'] === 200) {
-        return $r->ticket;
-    }
-    if ($client->info['http_code'] === 500) {
-        // echo "response code ". $client->info['http_code'] . "<br>";
-        debugging('response code ' . $client->info['http_code'], DEBUG_DEVELOPER);
-    }
-    return;
+    return $r->ticket;
 }
 
 /**

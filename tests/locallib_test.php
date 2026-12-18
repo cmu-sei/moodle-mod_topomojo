@@ -873,32 +873,98 @@ final class locallib_test extends \advanced_testcase {
     }
 
     /**
-     * Test the ticket comes from TopoMojo's one-time ticket route.
+     * Build a curl stand-in that records the POSTed URL and answers with the given status and body.
+     *
+     * @param int $status HTTP status to report.
+     * @param string $body Response body.
+     * @return object
      */
-    public function test_get_ticket(): void {
-        $this->resetAfterTest();
-        set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
-
-        $client = new class {
+    private function ticket_client(int $status, string $body) {
+        return new class ($status, $body) {
             /** @var array Response info, as curl reports it. */
-            public $info = ['http_code' => 200];
+            public $info;
             /** @var string|null The URL requested. */
             public $url = null;
+            /** @var string|null The HTTP method used. */
+            public $method = null;
+            /** @var string Response body. */
+            private $body;
 
             /**
-             * Record the URL and return a ticket.
+             * Constructor.
+             *
+             * @param int $status HTTP status.
+             * @param string $body Response body.
+             */
+            public function __construct(int $status, string $body) {
+                $this->info = ['http_code' => $status];
+                $this->body = $body;
+            }
+
+            /**
+             * Record the URL and return the body.
+             *
+             * @param string $url Request URL.
+             * @return string
+             */
+            public function post($url) {
+                $this->method = 'POST';
+                $this->url = $url;
+                return $this->body;
+            }
+
+            /**
+             * Record a GET, which get_ticket() must not make.
              *
              * @param string $url Request URL.
              * @return string
              */
             public function get($url) {
+                $this->method = 'GET';
                 $this->url = $url;
-                return '{"ticket":"one-time-ticket"}';
+                return $this->body;
             }
         };
+    }
 
-        $this->assertSame('one-time-ticket', get_ticket($client));
-        $this->assertSame('https://topomojo.example.test/api/user/ticket', $client->url);
+    /**
+     * Test the ticket is minted for the gamespace's player, not for Moodle's own account.
+     */
+    public function test_get_ticket(): void {
+        $this->resetAfterTest();
+        set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+
+        $client = $this->ticket_client(200, '{"ticket":"one-time-ticket"}');
+
+        $this->assertSame(
+            'one-time-ticket',
+            get_ticket($client, 'gamespace-1', '0f8fad5b-d9cb-469f-a165-70867728950e')
+        );
+        $this->assertSame('POST', $client->method);
+        $this->assertSame(
+            'https://topomojo.example.test/api/gamespace/gamespace-1/ticket?subjectId=0f8fad5b-d9cb-469f-a165-70867728950e',
+            $client->url
+        );
+    }
+
+    /**
+     * Test a ticket TopoMojo refuses comes back as null.
+     *
+     * TopoMojo refuses when the subject is not one of the gamespace's players, when the gamespace has
+     * ended, and when Moodle's account is not an administrator.
+     */
+    public function test_get_ticket_refused(): void {
+        $this->resetAfterTest();
+        set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+
+        foreach ([400, 403, 404] as $status) {
+            $client = $this->ticket_client($status, '{"message":"ResourceNotFound"}');
+            $this->assertNull(get_ticket($client, 'gamespace-1', 'subject-1'));
+            $this->assertDebuggingCalled();
+        }
+
+        // A 200 without a ticket is not a ticket.
+        $this->assertNull(get_ticket($this->ticket_client(200, '{}'), 'gamespace-1', 'subject-1'));
     }
 
     /**
