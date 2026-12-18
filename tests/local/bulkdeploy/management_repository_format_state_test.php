@@ -377,4 +377,49 @@ final class management_repository_format_state_test extends \advanced_testcase {
 
         $this->assertSame('─', $state['action_html']);
     }
+
+    public function test_failed_403_explains_the_account_requirement(): void {
+        $this->resetAfterTest();
+        $repo = new management_repository();
+
+        $row = (object) [
+            'userid' => 1,
+            'attemptid' => null,
+            'attemptstate' => null,
+            'attemptgamespaceid' => null,
+            'attempttimestart' => null,
+            'attemptendtime' => null,
+            'deploystatus' => 'failed',
+            'deploygamespaceid' => null,
+            'deployerror' => 'HTTP 403: ',
+            'scheduledfor' => null,
+        ];
+        $state = $repo->format_user_state($row);
+
+        $this->assertSame('Failed', $state['status_label']);
+        $expected = s('HTTP 403: ' . get_string('deployforbidden', 'topomojo'));
+        $this->assertStringContainsString('data-bs-content="' . $expected . '"', $state['tooltip_html']);
+    }
+
+    public function test_failed_other_error_is_shown_as_recorded(): void {
+        $this->resetAfterTest();
+        $repo = new management_repository();
+
+        $row = (object) [
+            'userid' => 1,
+            'attemptid' => null,
+            'attemptstate' => null,
+            'attemptgamespaceid' => null,
+            'attempttimestart' => null,
+            'attemptendtime' => null,
+            'deploystatus' => 'failed',
+            'deploygamespaceid' => null,
+            'deployerror' => 'HTTP 500: internal error',
+            'scheduledfor' => null,
+        ];
+        $state = $repo->format_user_state($row);
+
+        $this->assertStringContainsString('data-bs-content="HTTP 500: internal error"', $state['tooltip_html']);
+        $this->assertStringNotContainsString(get_string('deployforbidden', 'topomojo'), $state['tooltip_html']);
+    }
 }

@@ -256,6 +256,10 @@ class management_repository {
 
         if ($statuslabel === 'Failed' && !empty($row->deployerror)) {
             $content = s($row->deployerror);
+            if (strpos($row->deployerror, 'HTTP 403') === 0) {
+                // TopoMojo's 403 has an empty body, so say what it usually means.
+                $content = s(rtrim($row->deployerror) . ' ' . get_string('deployforbidden', 'topomojo'));
+            }
             $tooltiphtml = s($statuslabel) . ' '
                 . '<a class="btn btn-link p-0 mod-topomojo-status-help" role="button" data-bs-container="body" '
                 . 'data-bs-toggle="popover" data-bs-placement="right" data-bs-content="' . $content . '" '

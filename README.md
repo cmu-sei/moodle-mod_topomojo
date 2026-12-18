@@ -227,7 +227,7 @@ Manage Deployments updates automatically while deployments are in progress. The 
 | Scheduled | Lab will deploy at the listed scheduled time |
 | Failed | Lab deployment did not complete successfully |
 
-For a failed lab, the help icon next to **Failed** shows why. *HTTP 403* means TopoMojo refused Moodle's TopoMojo account: it must have the TopoMojo **Administrator** role and be able to use the workspace (see [Requirements](#requirements)).
+For a failed lab, the help icon next to **Failed** shows why. *HTTP 403* means TopoMojo refused Moodle's TopoMojo account. The account must be able to use the workspace, and on TopoMojo 2.13.0 or later it must have the TopoMojo **Administrator** role (see [Requirements](#requirements)).
 
 ![Deployment status page showing pending, active, and scheduled labs with gamespace IDs and scheduled times](img/deployment-status.png)
 
