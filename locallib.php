@@ -132,6 +132,31 @@ function build_topomojo_invite_url($launchpointurl, $code) {
 }
 
 /**
+ * Builds a TopoMojo launch page URL that signs in with a one-time ticket.
+ *
+ * TopoMojo's launch page address is its own setting, so the base comes from a launchpoint URL TopoMojo
+ * returned at registration, with its expired ticket dropped. Without one it falls back to the TopoMojo
+ * Base URL followed by /lp/.
+ *
+ * @param string|null $launchpointurl A launchpoint URL TopoMojo returned for the gamespace, or null.
+ * @param string $ticket One-time ticket for the player.
+ * @param string $gamespaceid TopoMojo gamespace ID.
+ * @return string The launch page URL.
+ */
+function build_topomojo_launchpoint_url($launchpointurl, $ticket, $gamespaceid) {
+    if (empty($launchpointurl)) {
+        $launchpointurl = get_topomojo_base_url() . '/lp/';
+    }
+
+    $url = new moodle_url($launchpointurl);
+    $url->remove_all_params();
+    $url->param('t', $ticket);
+    $url->param('g', $gamespaceid);
+
+    return $url->out(false);
+}
+
+/**
  * Validates the authentication settings used by the TopoMojo integration.
  *
  * API-key authentication uses Moodle's standard curl client, which does not

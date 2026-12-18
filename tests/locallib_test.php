@@ -65,6 +65,7 @@ require_once($CFG->libdir . '/adminlib.php');
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_require_console_ticket_access')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('get_ticket')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('get_legacy_ticket')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('build_topomojo_launchpoint_url')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_get_console_ticket')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_active_lab_limit_reached')]
 final class locallib_test extends \advanced_testcase {
@@ -537,6 +538,32 @@ final class locallib_test extends \advanced_testcase {
         // moodle_url percent-encodes query values, so a space becomes %20. A '+' would only be
         // correct for form encoding, not for a URL query component.
         $this->assertSame('https://topomojo.example/lp/?c=invite%20code', $url);
+    }
+
+    /**
+     * Test the launch page URL keeps TopoMojo's launch address and swaps in the fresh ticket.
+     */
+    public function test_build_topomojo_launchpoint_url_replaces_the_expired_ticket(): void {
+        $url = build_topomojo_launchpoint_url(
+            'https://topomojo.example/lp?t=expired&g=gamespace-1',
+            'fresh',
+            'gamespace-1'
+        );
+
+        $this->assertSame('https://topomojo.example/lp?t=fresh&g=gamespace-1', $url);
+    }
+
+    /**
+     * Test the launch page URL falls back to the TopoMojo Base URL when nothing was stored.
+     */
+    public function test_build_topomojo_launchpoint_url_falls_back_to_configured_base_url(): void {
+        $this->resetAfterTest();
+        set_config('topomojobaseurl', 'https://topomojo.example', 'topomojo');
+
+        $this->assertSame(
+            'https://topomojo.example/lp/?t=fresh&g=gamespace-1',
+            build_topomojo_launchpoint_url('', 'fresh', 'gamespace-1')
+        );
     }
 
     /**

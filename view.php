@@ -500,8 +500,10 @@ if ($object->event) {
             $activeattempt = $object->init_attempt($ispreview);
         }
     }
-    // Check age and get new link, checking for 30 minute timeout of the url.
+    // With legacy console tickets (TopoMojo before 2.13.0) the link page can only use a launch URL from registration,
+    // so re-register now and then for a fresh one. Otherwise launch.php mints the ticket when the student clicks.
     if (
+        get_config('topomojo', 'legacyconsoleticket') &&
         $activeattempt &&
         ($object->openattempt->state == \mod_topomojo\topomojo_attempt::INPROGRESS) &&
         ((time() - $object->openattempt->timemodified) > 3600)
@@ -735,11 +737,18 @@ if ($object->event) {
             echo html_writer::start_div('topomojo-activity-section topomojo-activity-section--workspace');
             echo html_writer::tag('div', 'Lab Workspace', ['class' => 'topomojo-activity-section__header']);
             echo html_writer::start_div('topomojo-activity-section__body');
-            $launchpointurl = !empty($object->event->launchpointUrl)
-                ? $object->event->launchpointUrl
-                : ($activeattempt
-                    ? $object->openattempt->launchpointurl
-                    : ($eventattempt->launchpointurl ?? ''));
+            if (get_config('topomojo', 'legacyconsoleticket')) {
+                $launchpointurl = !empty($object->event->launchpointUrl)
+                    ? $object->event->launchpointUrl
+                    : ($activeattempt
+                        ? $object->openattempt->launchpointurl
+                        : ($eventattempt->launchpointurl ?? ''));
+            } else {
+                $launchpointurl = (new moodle_url('/mod/topomojo/launch.php', [
+                    'id' => $object->event->id,
+                    'sesskey' => sesskey(),
+                ]))->out(false);
+            }
             $renderer->display_link_page($launchpointurl);
             echo html_writer::end_div();
             echo html_writer::end_div();
