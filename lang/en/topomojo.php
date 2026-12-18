@@ -479,6 +479,7 @@ $string['cleanup_gamespaces_task'] = 'Clean up expired TopoMojo gamespaces';
 // Manage deployments strings.
 $string['manage_pageheading'] = 'Manage Deployments';
 $string['manage_button'] = 'Manage Deployments';
+$string['manage_gamespace'] = 'Current or Last Gamespace';
 $string['deploy_options'] = 'Deployment Options';
 $string['deploynow'] = 'Deploy immediately';
 $string['scheduledeploy'] = 'Schedule for later';
@@ -502,7 +503,7 @@ $string['confirm_cancel_job'] = 'Cancel this job? Pending users will be skipped.
 $string['page_moved'] = 'This page has moved to the unified management interface.';
 $string['view_job_in_manage'] = 'View all deployments in the Manage Deployments page.';
 $string['select_all'] = 'Select All';
-$string['select_all_help'] = 'Select all users in the table';
+$string['select_all_help'] = 'Select every user shown on this page of the table';
 $string['deselect_all'] = 'Deselect All';
 $string['deselect_all_help'] = 'Clear all selections';
 $string['deploy_selected_now'] = 'Deploy Selected Now';

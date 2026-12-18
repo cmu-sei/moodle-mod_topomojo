@@ -27,11 +27,15 @@ require_once($CFG->dirroot . '/mod/topomojo/locallib.php');
 
 use mod_topomojo\local\bulkdeploy\job_repository;
 use mod_topomojo\local\bulkdeploy\management_repository;
+use mod_topomojo\output\manage_users_table;
 
 $cmid = required_param('id', PARAM_INT);
 $rolefilter = optional_param_array('rolefilter', [], PARAM_INT);
-$sort = optional_param('sort', 'firstname', PARAM_ALPHA);
-$dir = optional_param('dir', 'ASC', PARAM_ALPHA);
+$defaultperpage = (int) get_config('moodlecourse', 'participantsperpage') ?: 20;
+$perpage = optional_param('perpage', $defaultperpage, PARAM_INT);
+if ($perpage < 1) {
+    $perpage = $defaultperpage;
+}
 
 [$course, $cm] = get_course_and_cm_from_cmid($cmid, 'topomojo');
 require_login($course, false, $cm);
@@ -65,19 +69,18 @@ foreach ($users as $u) {
     $u->roletext = $userroles[$u->userid];
 }
 
-// Sort users.
-usort($users, function ($a, $b) use ($sort, $dir) {
-    $val1 = $a->$sort ?? '';
-    $val2 = $b->$sort ?? '';
-    if ($sort === 'scheduledfor' || $sort === 'attemptendtime') {
-        $val1 = (int)$val1;
-        $val2 = (int)$val2;
-        $cmp = $val1 <=> $val2;
-    } else {
-        $cmp = strcasecmp($val1, $val2);
-    }
-    return $dir === 'DESC' ? -$cmp : $cmp;
-});
+$baseparams = ['id' => $cmid, 'perpage' => $perpage];
+if ($rolefilter) {
+    $baseparams['rolefilter'] = $rolefilter;
+}
+$table = new manage_users_table(new moodle_url('/mod/topomojo/manage.php', $baseparams));
+$table->setup();
+$tableusers = manage_users_table::sort_users(
+    manage_users_table::filter_by_initials($users, $table->get_initial_first(), $table->get_initial_last()),
+    $table->get_sort_columns()
+);
+$table->pagesize($perpage, count($tableusers));
+$pageusers = array_slice($tableusers, $table->get_page_start(), $table->get_page_size());
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('manage_pageheading', 'topomojo'));
@@ -202,33 +205,10 @@ echo html_writer::tag('button', get_string('extend_selected', 'topomojo'), [
 ]);
 echo html_writer::end_div();
 
-// Build sort links for column headers.
-$sorticon = $dir === 'ASC' ? '▲' : '▼';
-$sortlink = function ($col, $label) use ($PAGE, $sort, $dir, $sorticon, $rolefilter) {
-    $newdir = ($sort === $col && $dir === 'ASC') ? 'DESC' : 'ASC';
-    $url = new moodle_url($PAGE->url, ['sort' => $col, 'dir' => $newdir, 'rolefilter' => $rolefilter]);
-    $icon = ($sort === $col) ? ' ' . $sorticon : '';
-    return html_writer::link($url, $label . $icon);
-};
-
-$statusheader = $sortlink('attemptstate', get_string('status', 'topomojo')) .
-    ' ' . $OUTPUT->help_icon('status', 'topomojo');
-
-echo html_writer::start_tag('table', ['class' => 'generaltable mod-topomojo-users-table mt-3']);
-echo '<thead><tr>';
-echo '<th><input type="checkbox" id="select-all-checkbox"></th>';
-echo '<th>' . $sortlink('firstname', 'User') . '</th>';
-echo '<th>' . $sortlink('roletext', 'Role') . '</th>';
-echo '<th>' . $statusheader . '</th>';
-echo '<th>Current or Last Gamespace</th>';
-echo '<th>' . $sortlink('scheduledfor', 'Scheduled For') . '</th>';
-echo '<th>' . $sortlink('attemptendtime', get_string('end_time', 'topomojo')) . '</th>';
-echo '<th>Actions</th>';
-echo '</tr></thead><tbody>';
 
 $attemptids = array_filter(array_map(function ($u) {
     return $u->attemptid ?? null;
-}, $users));
+}, $pageusers));
 $attemptswithq = [];
 if ($attemptids) {
     [$insql, $params] = $DB->get_in_or_equal($attemptids, SQL_PARAMS_NAMED);
@@ -242,8 +222,7 @@ if ($attemptids) {
     $attemptswithq = array_flip(array_keys($records));
 }
 
-foreach ($users as $u) {
-    $fullname = s($u->firstname . ' ' . $u->lastname);
+foreach ($pageusers as $u) {
     $roletext = isset($userroles[$u->userid]) ? s($userroles[$u->userid]) : '─';
 
     $hasquestions = !empty($u->attemptid) && isset($attemptswithq[$u->attemptid]);
@@ -253,19 +232,29 @@ foreach ($users as $u) {
         ? $state['tooltip_html']
         : s($state['status_label']);
 
-    echo '<tr data-userid="' . $u->userid . '" data-status="' . s($state['status_class']) . '">';
-    echo '<td><input type="checkbox" class="user-checkbox" value="' . $u->userid . '"></td>';
-    echo '<td>' . $fullname . '</td>';
-    echo '<td>' . $roletext . '</td>';
-    echo '<td class="cell-status">' . $statushtml . '</td>';
-    echo '<td class="cell-gamespace">' . s($state['gamespace_text']) . '</td>';
-    echo '<td class="cell-scheduled">' . s($state['scheduled_text']) . '</td>';
-    echo '<td class="cell-end-time">' . s($state['end_time_text']) . '</td>';
-    echo '<td class="cell-actions">' . $state['action_html'] . '</td>';
-    echo '</tr>';
+    $table->add_user_row([
+        html_writer::empty_tag('input', ['type' => 'checkbox', 'class' => 'user-checkbox', 'value' => $u->userid]),
+        s($u->firstname . ' ' . $u->lastname),
+        $roletext,
+        $statushtml,
+        s($state['gamespace_text']),
+        s($state['scheduled_text']),
+        s($state['end_time_text']),
+        $state['action_html'],
+    ], ['data-userid' => $u->userid, 'data-status' => $state['status_class']]);
 }
+$table->finish_output();
 
-echo '</tbody></table>';
+// Show all, or back to one page at a time, as the course participants page does.
+if ($perpage === TABLE_SHOW_ALL_PAGE_SIZE && count($tableusers) > $defaultperpage) {
+    $perpagelink = [$defaultperpage, get_string('showperpage', '', $defaultperpage)];
+} else if ($perpage < count($tableusers)) {
+    $perpagelink = [TABLE_SHOW_ALL_PAGE_SIZE, get_string('showall', '', count($tableusers))];
+}
+if (!empty($perpagelink)) {
+    $perpageurl = new moodle_url('/mod/topomojo/manage.php', ['perpage' => $perpagelink[0]] + $baseparams);
+    echo html_writer::div(html_writer::link($perpageurl, $perpagelink[1]), 'mb-3');
+}
 
 // Hidden forms for modals.
 echo html_writer::start_tag('form', ['id' => 'deploy-form', 'method' => 'post', 'action' => new moodle_url('/mod/topomojo/manage_action.php'), 'style' => 'display:none;']);
