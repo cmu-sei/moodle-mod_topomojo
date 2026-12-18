@@ -103,12 +103,12 @@ final class manage_users_table_test extends \advanced_testcase {
         ob_start();
         $table->add_user_row(
             ['<input type="checkbox" class="user-checkbox" value="7">', 'Ann Lee', 'Student', 'Ready', 'gs-1', '-', '-', ''],
-            ['data-userid' => 7, 'data-status' => 'ready"x']
+            ['data-userid' => 7, 'data-status' => 'ready"x$1']
         );
         $table->finish_output();
         $html = ob_get_clean();
 
-        $this->assertMatchesRegularExpression('/<tr data-userid="7" data-status="ready&quot;x"[^>]*>/', $html);
+        $this->assertMatchesRegularExpression('/<tr data-userid="7" data-status="ready&quot;x\$1"[^>]*>/', $html);
         $this->assertStringContainsString('id="select-all-checkbox"', $html);
         foreach (['cell-status', 'cell-gamespace', 'cell-scheduled', 'cell-end-time', 'cell-actions'] as $class) {
             $this->assertMatchesRegularExpression('/<td[^>]*class="[^"]*\b' . $class . '\b/', $html, $class);

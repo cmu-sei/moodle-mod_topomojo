@@ -119,11 +119,8 @@ class manage_users_table extends \flexible_table {
             return $html;
         }
 
-        $attributes = '';
-        foreach ($this->rowattributes as $name => $value) {
-            $attributes .= ' ' . $name . '="' . s($value) . '"';
-        }
-        return preg_replace('/^<tr\b/', '<tr' . $attributes, $html, 1);
+        // Parent rows always start with "<tr ", so add the attributes straight after it.
+        return '<tr' . \html_writer::attributes($this->rowattributes) . substr($html, strlen('<tr'));
     }
 
     /**
