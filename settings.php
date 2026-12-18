@@ -130,6 +130,13 @@ if ($ADMIN->fulltree) {
         0
     ));
 
+    $settings->add(new admin_setting_configcheckbox(
+        'topomojo/legacyconsoleticket',
+        get_string('legacyconsoleticket', 'topomojo'),
+        get_string('configlegacyconsoleticket', 'topomojo'),
+        0
+    ));
+
     $settings->add(new mod_topomojo_auth_checkbox_setting(
         'topomojo/enableapikey',
         get_string('enableapikey', 'topomojo'),

@@ -924,6 +924,56 @@ function check_conflicting_gamespace($topomojoid, $workspaceid) {
 }
 
 /**
+ * Gets the one-time ticket a user's console button signs in to TopoMojo with.
+ *
+ * Normally the ticket is for the user's own player in the gamespace. With the legacy console ticket setting on,
+ * for TopoMojo older than 2.13.0, it is for Moodle's own TopoMojo account instead. Callers must check that the
+ * user owns the gamespace first.
+ *
+ * @param curl $client An instance of the curl class used for making HTTP requests.
+ * @param string $gamespaceid TopoMojo gamespace ID.
+ * @param stdClass $user The Moodle user the ticket is for.
+ * @return string|null The ticket, or null when TopoMojo refuses or the request fails.
+ */
+function topomojo_get_console_ticket($client, $gamespaceid, $user) {
+    if (get_config('topomojo', 'legacyconsoleticket')) {
+        return get_legacy_ticket($client);
+    }
+    return get_ticket($client, $gamespaceid, \mod_topomojo\local\player_identity::subject_id($user));
+}
+
+/**
+ * Gets a one-time ticket for Moodle's own TopoMojo account.
+ *
+ * Only used with the legacy console ticket setting, for TopoMojo older than 2.13.0. The ticket signs in as
+ * the account Moodle calls TopoMojo with, which is usually an administrator.
+ *
+ * @param curl $client An instance of the curl class used for making HTTP requests.
+ * @return string|null The ticket, or null when the request fails.
+ */
+function get_legacy_ticket($client) {
+    if ($client == null) {
+        debugging('error with client in get_legacy_ticket', DEBUG_DEVELOPER);
+        return null;
+    }
+
+    $url = get_topomojo_api_url() . '/user/ticket';
+    $response = $client->get($url);
+
+    if ($client->info['http_code'] !== 200) {
+        debugging('response code ' . $client->info['http_code'] . " for $url", DEBUG_DEVELOPER);
+        return null;
+    }
+
+    $r = json_decode($response);
+    if (!$r || empty($r->ticket)) {
+        return null;
+    }
+
+    return $r->ticket;
+}
+
+/**
  * Gets a one-time TopoMojo ticket that signs in as a gamespace's player.
  *
  * Asks TopoMojo's gamespace ticket route (TopoMojo 2.13.0 and later) for a ticket for the player whose

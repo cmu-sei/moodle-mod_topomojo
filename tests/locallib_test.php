@@ -64,6 +64,8 @@ require_once($CFG->libdir . '/adminlib.php');
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_get_open_attempt_for_gamespace')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_require_console_ticket_access')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('get_ticket')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('get_legacy_ticket')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_get_console_ticket')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_active_lab_limit_reached')]
 final class locallib_test extends \advanced_testcase {
     /**
@@ -965,6 +967,53 @@ final class locallib_test extends \advanced_testcase {
 
         // A 200 without a ticket is not a ticket.
         $this->assertNull(get_ticket($this->ticket_client(200, '{}'), 'gamespace-1', 'subject-1'));
+    }
+
+    /**
+     * Test the console ticket is for the user's own player unless the legacy setting is on.
+     */
+    public function test_get_console_ticket_uses_the_player_route_by_default(): void {
+        $this->resetAfterTest();
+        set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+        $user = $this->getDataGenerator()->create_user();
+        $subjectid = \mod_topomojo\local\player_identity::subject_id($user);
+
+        $client = $this->ticket_client(200, '{"ticket":"player-ticket"}');
+
+        $this->assertSame('player-ticket', topomojo_get_console_ticket($client, 'gamespace-1', $user));
+        $this->assertSame('POST', $client->method);
+        $this->assertSame(
+            'https://topomojo.example.test/api/gamespace/gamespace-1/ticket?subjectId=' . $subjectid,
+            $client->url
+        );
+    }
+
+    /**
+     * Test the legacy setting asks for a ticket for Moodle's own account, for TopoMojo before 2.13.0.
+     */
+    public function test_get_console_ticket_legacy_setting_uses_the_user_ticket_route(): void {
+        $this->resetAfterTest();
+        set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+        set_config('legacyconsoleticket', 1, 'topomojo');
+        $user = $this->getDataGenerator()->create_user();
+
+        $client = $this->ticket_client(200, '{"ticket":"moodle-ticket"}');
+
+        $this->assertSame('moodle-ticket', topomojo_get_console_ticket($client, 'gamespace-1', $user));
+        $this->assertSame('GET', $client->method);
+        $this->assertSame('https://topomojo.example.test/api/user/ticket', $client->url);
+    }
+
+    /**
+     * Test a refused legacy ticket comes back as null.
+     */
+    public function test_get_legacy_ticket_refused(): void {
+        $this->resetAfterTest();
+        set_config('topomojoapiurl', 'https://topomojo.example.test/api', 'topomojo');
+
+        $this->assertNull(get_legacy_ticket($this->ticket_client(401, '')));
+        $this->assertDebuggingCalled();
+        $this->assertNull(get_legacy_ticket($this->ticket_client(200, '{}')));
     }
 
     /**

@@ -65,7 +65,7 @@ if (!topomojo_require_console_ticket_access($id)) {
 $response = [];
 
 $auth = setup();
-$result = get_ticket($auth, $id, \mod_topomojo\local\player_identity::subject_id($USER));
+$result = topomojo_get_console_ticket($auth, $id, $USER);
 
 if (!$result) {
     header('HTTP/1.1 500 Error');

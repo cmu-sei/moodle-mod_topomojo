@@ -559,4 +559,6 @@ $string['attempt_orphaned'] = 'Your attempt record exists but the lab environmen
 $string['conflicting_gamespace_title'] = 'Active lab in another activity';
 $string['conflicting_gamespace'] = 'You have an active lab session in <strong>{$a->activityname}</strong> which shares the same workspace. You must end that lab before starting this one.';
 $string['conflicting_gamespace_link'] = 'Go to {$a->activityname}';
+$string['legacyconsoleticket'] = 'Use legacy console tickets';
+$string['configlegacyconsoleticket'] = 'Only for TopoMojo older than 2.13.0, which has no gamespace ticket route. Console tickets then sign in to TopoMojo as Moodle\'s own TopoMojo account instead of as the student, so a student holding one can reach any lab that account can, not only their own. Turn this off once TopoMojo is on 2.13.0 or later.';
 $string['ticketnoattempt'] = 'You can only open consoles for your own running lab.';
