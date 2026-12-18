@@ -19,7 +19,8 @@ subject to its own license:
 DM20-0196
  */
 
-define(['jquery', 'core/config', 'core/log'], function($, config, log) {
+define(['jquery', 'core/config', 'core/log', 'core/notification', 'core/str'],
+    function($, config, log, Notification, Str) {
 
     var eventId;
 
@@ -61,7 +62,22 @@ define(['jquery', 'core/config', 'core/log'], function($, config, log) {
                                 window.open(urlWithTicket, '_blank');
                             },
                             error: function(request) {
-                                log.debug('moodle-mod_topomojo-generate_ticket: ' + request);
+                                log.debug('moodle-mod_topomojo-generate_ticket: ' + request.status);
+                                // Without this the button does nothing, and the student
+                                // cannot tell a refused ticket from a slow one.
+                                var message = request.responseJSON && request.responseJSON.message;
+                                var text = message ? $.when(message) : Str.get_string('consolenoticket', 'mod_topomojo');
+                                $.when(text).then(function(shown) {
+                                    return Notification.addNotification({message: shown, type: 'error'});
+                                }).then(function() {
+                                    // Notices go to the top of the page, which is
+                                    // off screen when the console list is long.
+                                    var region = document.getElementById('user-notifications');
+                                    if (region) {
+                                        region.scrollIntoView({block: 'center'});
+                                    }
+                                    return null;
+                                }).fail(Notification.exception);
                             }
                         });
                     };

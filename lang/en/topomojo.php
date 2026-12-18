@@ -557,5 +557,6 @@ $string['conflicting_gamespace'] = 'You have an active lab session in <strong>{$
 $string['conflicting_gamespace_link'] = 'Go to {$a->activityname}';
 $string['legacyconsoleticket'] = 'Use legacy console tickets';
 $string['configlegacyconsoleticket'] = 'Only for TopoMojo older than 2.13.0, which has no gamespace ticket route. Console tickets then sign in to TopoMojo as Moodle\'s own TopoMojo account instead of as the student, so a student holding one can reach any lab that account can, not only their own. The link to open a lab that is not embedded also keeps using the launch URL from registration, which stops working after a few minutes. Turn this off once TopoMojo is on 2.13.0 or later.';
+$string['consolenoticket'] = 'TopoMojo did not give a ticket for this console, so it cannot be opened. If the lab has ended, start a new one.';
 $string['launchnoticket'] = 'TopoMojo did not give a ticket for your lab, so it cannot be opened. If the lab has ended, start a new one.';
 $string['ticketnoattempt'] = 'You can only open consoles for your own running lab.';
