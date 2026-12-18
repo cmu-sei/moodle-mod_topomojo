@@ -206,6 +206,26 @@ final class launcher_test extends \advanced_testcase {
         $this->assertStringContainsString('HTTP 500', $after->errormessage);
     }
 
+    public function test_post_403_names_the_account_requirement(): void {
+        $this->resetAfterTest();
+        $repo = new job_repository();
+        $jobid = $repo->create_job(1, 1, 1, 1, null, [10]);
+        $row = array_values($repo->get_user_rows($jobid))[0];
+
+        $fake = new fake_curl_multi_client();
+        $fake->queue('POST', 'https://api/gamespace', new curl_response(403, 0, ''));
+
+        $launcher = new launcher($repo, $fake, 'https://api', [], 60, 1, 600);
+        $launcher->run_batch($jobid, [
+            ['rowid' => $row->id, 'user' => $this->user()],
+        ], $this->topomojo());
+
+        $afterrows = $repo->get_user_rows($jobid);
+        $after = reset($afterrows);
+        $this->assertSame(user_status::FAILED, $after->status);
+        $this->assertSame('HTTP 403: ' . get_string('deployforbidden', 'topomojo'), $after->errormessage);
+    }
+
     public function test_post_curl_timeout_marks_failed(): void {
         $this->resetAfterTest();
         $repo = new job_repository();

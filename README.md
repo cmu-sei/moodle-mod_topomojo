@@ -218,7 +218,7 @@ Students can begin faster because lab VMs may already be available when they ope
 
 #### Monitoring Deployment Status
 
-The status page updates automatically while deployments are in progress. The table shows each lab's status, its current or last gamespace ID, and its scheduled time when applicable.
+Manage Deployments updates automatically while deployments are in progress. The table shows each lab's status, its current or last gamespace ID, and its scheduled time when applicable.
 
 | Status | Meaning |
 | ------ | ------- |
@@ -226,6 +226,8 @@ The status page updates automatically while deployments are in progress. The tab
 | Pending | Lab is starting up |
 | Scheduled | Lab will deploy at the listed scheduled time |
 | Failed | Lab deployment did not complete successfully |
+
+For a failed lab, the help icon next to **Failed** shows why. *HTTP 403* means TopoMojo refused Moodle's TopoMojo account: it must have the TopoMojo **Administrator** role and be able to use the workspace (see [Requirements](#requirements)).
 
 ![Deployment status page showing pending, active, and scheduled labs with gamespace IDs and scheduled times](img/deployment-status.png)
 

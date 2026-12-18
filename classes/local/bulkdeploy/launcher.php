@@ -133,6 +133,13 @@ class launcher {
                 $this->repo->set_user_status($rowid, user_status::FAILED, 'timeout starting gamespace');
                 continue;
             }
+            if ($resp->httpcode === 403) {
+                // TopoMojo answers an empty 403 when Moodle's account isn't an administrator
+                // or can't use the workspace, so name both instead of passing on the blank body.
+                $message = 'HTTP 403: ' . get_string('deployforbidden', 'topomojo');
+                $this->repo->set_user_status($rowid, user_status::FAILED, $message);
+                continue;
+            }
             if ($resp->httpcode !== 200) {
                 $body = $this->trim_for_message($resp->body);
                 $this->repo->set_user_status($rowid, user_status::FAILED, "HTTP {$resp->httpcode}: $body");
