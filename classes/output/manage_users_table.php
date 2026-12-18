@@ -168,7 +168,8 @@ class manage_users_table extends \flexible_table {
                 if (in_array($field, self::NUMERIC_FIELDS, true)) {
                     $cmp = (int) ($a->$field ?? 0) <=> (int) ($b->$field ?? 0);
                 } else {
-                    $cmp = \core_text::strtolower((string) ($a->$field ?? '')) <=> \core_text::strtolower((string) ($b->$field ?? ''));
+                    $cmp = \core_text::strtolower((string) ($a->$field ?? ''))
+                        <=> \core_text::strtolower((string) ($b->$field ?? ''));
                 }
                 if ($cmp !== 0) {
                     return $order === SORT_DESC ? -$cmp : $cmp;

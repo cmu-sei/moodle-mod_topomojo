@@ -24,6 +24,7 @@
 
 require_once(__DIR__ . '/../../config.php');
 require_once($CFG->dirroot . '/mod/topomojo/locallib.php');
+require_once($CFG->libdir . '/tablelib.php');
 
 use mod_topomojo\local\bulkdeploy\job_repository;
 use mod_topomojo\local\bulkdeploy\management_repository;
@@ -36,6 +37,7 @@ $perpage = optional_param('perpage', $defaultperpage, PARAM_INT);
 if ($perpage < 1) {
     $perpage = $defaultperpage;
 }
+$perpage = min($perpage, TABLE_SHOW_ALL_PAGE_SIZE);
 
 [$course, $cm] = get_course_and_cm_from_cmid($cmid, 'topomojo');
 require_login($course, false, $cm);
@@ -79,7 +81,9 @@ $tableusers = manage_users_table::sort_users(
     manage_users_table::filter_by_initials($users, $table->get_initial_first(), $table->get_initial_last()),
     $table->get_sort_columns()
 );
-$table->pagesize($perpage, count($tableusers));
+// No larger than the user count: flexible_table pads the last page with empty rows up to the page
+// size, which for "Show all" would be thousands of hidden rows.
+$table->pagesize(min($perpage, max(1, count($tableusers))), count($tableusers));
 $pageusers = array_slice($tableusers, $table->get_page_start(), $table->get_page_size());
 
 echo $OUTPUT->header();
