@@ -31,8 +31,9 @@ The **TopoMojo Plugin for Moodle** is an activity plugin that integrates TopoMoj
 
 1. Moodle 5.0 or above.
 2. TopoMojo deployed and operational. Version 2.13.0 or later is recommended: console tickets use its gamespace ticket route, which signs the student in as their own player. On older TopoMojo, turn on **Use legacy console tickets** (see below).
-3. [TopoMojo Question Type plugin](https://github.com/cmu-sei/moodle-qtype_mojomatch) installed.
-4. [TopoMojo Question Behavior plugin](https://github.com/cmu-sei/moodle-qbehaviour_mojomatch) installed.
+3. Moodle's TopoMojo account must have the TopoMojo **Administrator** role. That account is the user that owns the API key or, without an API key, Moodle's connected OAuth2 system account. TopoMojo only lets an administrator register gamespaces for other players and issue console tickets for them.
+4. [TopoMojo Question Type plugin](https://github.com/cmu-sei/moodle-qtype_mojomatch) installed.
+5. [TopoMojo Question Behavior plugin](https://github.com/cmu-sei/moodle-qbehaviour_mojomatch) installed.
 
 ## Installation
 
