@@ -61,7 +61,7 @@ require_once($CFG->libdir . '/adminlib.php');
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_configure_api_client')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_get_attempt_by_gamespace')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_user_has_gamespace_attempt')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_get_open_attempt_for_gamespace')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_get_live_attempt_for_gamespace')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('topomojo_require_console_ticket_access')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('get_ticket')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('get_legacy_ticket')]
@@ -785,9 +785,9 @@ final class locallib_test extends \advanced_testcase {
     }
 
     /**
-     * Test the console ticket gate finds only the caller's own in-progress attempt.
+     * Test the console ticket gate finds only the caller's own running lab.
      */
-    public function test_get_open_attempt_for_gamespace(): void {
+    public function test_get_live_attempt_for_gamespace(): void {
         $this->resetAfterTest();
 
         $course = $this->getDataGenerator()->create_course();
@@ -799,6 +799,13 @@ final class locallib_test extends \advanced_testcase {
         $generator->create_attempt($topomojo, $user, [
             'eventid' => 'finished-gamespace',
             'state' => topomojo_attempt::FINISHED,
+            'endtime' => time() - 60,
+        ]);
+        // Submitting the questions finishes the attempt but leaves the lab running until its end time.
+        $submitted = $generator->create_attempt($topomojo, $user, [
+            'eventid' => 'submitted-gamespace',
+            'state' => topomojo_attempt::FINISHED,
+            'endtime' => time() + 600,
         ]);
         $generator->create_attempt($topomojo, $user, [
             'eventid' => 'abandoned-gamespace',
@@ -807,16 +814,19 @@ final class locallib_test extends \advanced_testcase {
         // An attempt that never reached TopoMojo stores an empty gamespace ID.
         $generator->create_attempt($topomojo, $user, ['eventid' => '']);
 
-        $attempt = topomojo_get_open_attempt_for_gamespace($user->id, 'gamespace-id');
+        $attempt = topomojo_get_live_attempt_for_gamespace($user->id, 'gamespace-id');
         $this->assertNotFalse($attempt);
         $this->assertEquals($open->id, $attempt->id);
+        $attempt = topomojo_get_live_attempt_for_gamespace($user->id, 'submitted-gamespace');
+        $this->assertNotFalse($attempt, 'a submitted attempt whose lab is still running keeps its consoles');
+        $this->assertEquals($submitted->id, $attempt->id);
 
-        // Another user's gamespace, a gamespace with no attempt, and ended attempts are refused.
-        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($otheruser->id, 'gamespace-id'));
-        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($user->id, 'other-gamespace'));
-        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($user->id, 'finished-gamespace'));
-        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($user->id, 'abandoned-gamespace'));
-        $this->assertFalse(topomojo_get_open_attempt_for_gamespace($user->id, ''));
+        // Another user's gamespace, a gamespace with no attempt, and ended labs are refused.
+        $this->assertFalse(topomojo_get_live_attempt_for_gamespace($otheruser->id, 'gamespace-id'));
+        $this->assertFalse(topomojo_get_live_attempt_for_gamespace($user->id, 'other-gamespace'));
+        $this->assertFalse(topomojo_get_live_attempt_for_gamespace($user->id, 'finished-gamespace'));
+        $this->assertFalse(topomojo_get_live_attempt_for_gamespace($user->id, 'abandoned-gamespace'));
+        $this->assertFalse(topomojo_get_live_attempt_for_gamespace($user->id, ''));
     }
 
     /**

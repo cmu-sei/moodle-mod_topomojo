@@ -1862,15 +1862,18 @@ function topomojo_user_has_gamespace_attempt($topomojoid, $userid, $gamespaceid)
 }
 
 /**
- * Finds the user's in-progress attempt for a gamespace.
+ * Finds the user's attempt for a gamespace that is still running.
  *
- * Gates the console ticket: only the user who owns a running lab gets a ticket for it.
+ * Gates the console ticket: only the user who owns a running lab gets a ticket for it. That is an
+ * in-progress attempt, or a finished one whose end time has not passed, because submitting the
+ * questions leaves the lab running and view.php keeps showing it. An abandoned attempt means the
+ * lab was ended, so it never qualifies.
  *
  * @param int $userid Moodle user ID.
  * @param string $gamespaceid TopoMojo gamespace ID.
- * @return stdClass|false The attempt, or false when the user has no in-progress attempt for it.
+ * @return stdClass|false The attempt, or false when the user has no running lab for it.
  */
-function topomojo_get_open_attempt_for_gamespace($userid, $gamespaceid) {
+function topomojo_get_live_attempt_for_gamespace($userid, $gamespaceid) {
     global $DB;
 
     // Attempts that never reached TopoMojo store an empty eventid, so an empty ID must not match them.
@@ -1880,11 +1883,13 @@ function topomojo_get_open_attempt_for_gamespace($userid, $gamespaceid) {
 
     return $DB->get_record_select(
         'topomojo_attempts',
-        'userid = :userid AND state = :state AND '
+        'userid = :userid AND (state = :inprogress OR (state = :finished AND endtime > :now)) AND '
             . $DB->sql_compare_text('eventid') . ' = ' . $DB->sql_compare_text(':eventid'),
         [
             'userid' => $userid,
-            'state' => \mod_topomojo\topomojo_attempt::INPROGRESS,
+            'inprogress' => \mod_topomojo\topomojo_attempt::INPROGRESS,
+            'finished' => \mod_topomojo\topomojo_attempt::FINISHED,
+            'now' => time(),
             'eventid' => $gamespaceid,
         ],
         '*',
@@ -1895,11 +1900,12 @@ function topomojo_get_open_attempt_for_gamespace($userid, $gamespaceid) {
 /**
  * Checks that the current user may have a console ticket for a gamespace.
  *
- * The ticket signs the browser in to TopoMojo, so only the user who owns an in-progress attempt
- * for the gamespace gets one, and only while they can still view that attempt's activity.
+ * The ticket signs the browser in to TopoMojo, so only the user who owns a running lab for the
+ * gamespace gets one (see topomojo_get_live_attempt_for_gamespace()), and only while they can still
+ * view that attempt's activity.
  *
  * @param string $gamespaceid TopoMojo gamespace ID.
- * @return stdClass|false The attempt's course module, or false when the user has no in-progress attempt for it
+ * @return stdClass|false The attempt's course module, or false when the user has no running lab for it
  *                        or its activity no longer exists.
  * @throws require_login_exception When the user can no longer enter the attempt's course or see its activity,
  *                                 which includes losing mod/topomojo:view.
@@ -1909,7 +1915,7 @@ function topomojo_get_open_attempt_for_gamespace($userid, $gamespaceid) {
 function topomojo_require_console_ticket_access($gamespaceid) {
     global $USER;
 
-    $attempt = topomojo_get_open_attempt_for_gamespace($USER->id, $gamespaceid);
+    $attempt = topomojo_get_live_attempt_for_gamespace($USER->id, $gamespaceid);
     if (!$attempt) {
         return false;
     }

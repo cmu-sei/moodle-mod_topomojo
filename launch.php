@@ -53,6 +53,8 @@ require_login();
 require_sesskey();
 
 $id = required_param('id', PARAM_ALPHANUMEXT);
+// Without the sesskey, so the URL Moodle records for this page is not a working launch link.
+$PAGE->set_url('/mod/topomojo/launch.php', ['id' => $id]);
 
 $cm = topomojo_require_console_ticket_access($id);
 if (!$cm) {
