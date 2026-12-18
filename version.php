@@ -46,7 +46,7 @@ DM24-1175
 defined('MOODLE_INTERNAL') || die();
 
 // This is the version of the plugin.
-$plugin->version = 2026121805;
+$plugin->version = 2026121806;
 
 // This is the version of Moodle this plugin requires.
 $plugin->requires = 2025041400;
