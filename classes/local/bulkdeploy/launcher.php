@@ -101,6 +101,8 @@ class launcher {
      * The launch page URL is kept from here because only the registration response carries it:
      * the readiness poll does not.
      *
+     * @param array $batch Each entry: ['rowid' => int, 'user' => stdClass].
+     * @param \stdClass $topomojo The activity record.
      * @return array each entry: ['rowid' => int, 'gamespaceid' => string, 'launchpointurl' => string]
      */
     private function launch_phase(array $batch, \stdClass $topomojo): array {
@@ -382,8 +384,8 @@ class launcher {
         // just because the poll response left the field out.
         $attempt->eventid = $gamespace->id ?? $gamespaceid;
         $attempt->workspaceid = $topomojo->workspaceid;
-        // launch.php builds the student's lab link from this, with a fresh ticket, so it needs the
-        // launch page address TopoMojo gave at registration; the poll body never carries it.
+        // The lab link (launch.php) is built from this with a fresh ticket, so it needs the launch
+        // page address TopoMojo gave at registration; the poll body never carries it.
         $attempt->launchpointurl = !empty($gamespace->launchpointUrl) ? $gamespace->launchpointUrl : $launchpointurl;
         $attempt->state = \mod_topomojo\topomojo_attempt::INPROGRESS;
         $attempt->preview = 0; // Bulk deploy is never preview.
