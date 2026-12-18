@@ -32,8 +32,8 @@ define(['jquery', 'core/config', 'core/log', 'core/notification', 'core/str'],
             // TODO listen for onlick on each of the vm buttons
             var consoleButtons = document.getElementsByClassName('console');
             if (consoleButtons) {
-                // Console.log("we have buttons");
-                consoleButtons.forEach(function(button) {
+                // An HTMLCollection has no forEach of its own.
+                Array.prototype.forEach.call(consoleButtons, function(button) {
                     // Console.log("setting onclick function hook for " + button.id);
                     button.onclick = function() {
                         // Console.log('need to get ticket for button: ' + button.innerText);
