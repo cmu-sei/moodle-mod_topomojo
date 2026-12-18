@@ -97,7 +97,11 @@ class launcher {
 
     /**
      * Returns the subset of $batch whose POSTs succeeded — these need polling.
-     * @return array each entry: ['rowid' => int, 'gamespaceid' => string]
+     *
+     * The launch page URL is kept from here because only the registration response carries it:
+     * the readiness poll does not.
+     *
+     * @return array each entry: ['rowid' => int, 'gamespaceid' => string, 'launchpointurl' => string]
      */
     private function launch_phase(array $batch, \stdClass $topomojo): array {
         $apicalls = [];
@@ -138,7 +142,11 @@ class launcher {
                 continue;
             }
             $this->repo->set_user_status($rowid, user_status::LAUNCHED, null, (string) $decoded->id);
-            $launched[] = ['rowid' => $rowid, 'gamespaceid' => (string) $decoded->id];
+            $launched[] = [
+                'rowid' => $rowid,
+                'gamespaceid' => (string) $decoded->id,
+                'launchpointurl' => (string) ($decoded->launchpointUrl ?? ''),
+            ];
         }
         return $launched;
     }
@@ -148,7 +156,7 @@ class launcher {
      *
      * Rows are marked ready, or failed on timeout, and an attempt is created for each ready user.
      *
-     * @param array $launched Each entry: ['rowid' => int, 'gamespaceid' => string].
+     * @param array $launched Each entry: ['rowid' => int, 'gamespaceid' => string, 'launchpointurl' => string].
      * @param \stdClass $topomojo The activity record.
      * @param array $batch Each entry: ['rowid' => int, 'user' => stdClass].
      * @return void
@@ -224,7 +232,8 @@ class launcher {
                                 $userid,
                                 $topomojo,
                                 $decoded,
-                                $entry['gamespaceid']
+                                $entry['gamespaceid'],
+                                $entry['launchpointurl'] ?? ''
                             );
                         }
                         continue;
@@ -329,12 +338,14 @@ class launcher {
      * @param \stdClass $topomojo activity record
      * @param \stdClass $gamespace decoded gamespace response from TopoMojo API
      * @param string $gamespaceid the id returned by the launch, used when the poll omits it
+     * @param string $launchpointurl the launch page URL the launch returned, used when the poll omits it
      */
     private function create_attempt_for_user(
         int $userid,
         \stdClass $topomojo,
         \stdClass $gamespace,
-        string $gamespaceid
+        string $gamespaceid,
+        string $launchpointurl = ''
     ): void {
         global $DB;
 
@@ -371,7 +382,9 @@ class launcher {
         // just because the poll response left the field out.
         $attempt->eventid = $gamespace->id ?? $gamespaceid;
         $attempt->workspaceid = $topomojo->workspaceid;
-        $attempt->launchpointurl = $gamespace->launchpointUrl ?? '';
+        // launch.php builds the student's lab link from this, with a fresh ticket, so it needs the
+        // launch page address TopoMojo gave at registration; the poll body never carries it.
+        $attempt->launchpointurl = !empty($gamespace->launchpointUrl) ? $gamespace->launchpointUrl : $launchpointurl;
         $attempt->state = \mod_topomojo\topomojo_attempt::INPROGRESS;
         $attempt->preview = 0; // Bulk deploy is never preview.
         $attempt->timestart = time();

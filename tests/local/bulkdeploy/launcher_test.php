@@ -445,6 +445,41 @@ final class launcher_test extends \advanced_testcase {
         $this->assertSame(user_status::READY, $repo->get_user_rows($jobid)[$row->id]->status);
     }
 
+    public function test_attempt_keeps_the_launch_page_url_from_registration(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$topomojo, $student] = $this->activity_and_student();
+
+        $repo = new job_repository();
+        $jobid = $repo->create_job($topomojo->id, $topomojo->course, 2, 1, null, [$student->id]);
+        $row = array_values($repo->get_user_rows($jobid))[0];
+
+        // Only the registration carries the launch page URL. launch.php builds the student's link
+        // from it, so losing it sends them to a guessed TopoMojo Base URL plus /lp/ instead.
+        $fake = new fake_curl_multi_client();
+        $fake->queue('POST', 'https://api/gamespace', new curl_response(200, 0, json_encode([
+            'id' => 'gs-1',
+            'launchpointUrl' => 'https://launch.example/lp?t=expired&g=gs-1',
+        ])));
+        $fake->queue(
+            'GET',
+            'https://api/gamespace/gs-1',
+            $this->gamespace_response('gs-1', true, true, ['variant' => 0])
+        );
+
+        $launcher = new launcher($repo, $fake, 'https://api', [], 60, 0, 600);
+        $launcher->run_batch($jobid, [
+            ['rowid' => $row->id, 'user' => $student],
+        ], $topomojo);
+        $this->resetDebugging();
+
+        $attempt = $DB->get_record('topomojo_attempts', [
+            'topomojoid' => $topomojo->id,
+            'userid' => $student->id,
+        ], '*', MUST_EXIST);
+        $this->assertSame('https://launch.example/lp?t=expired&g=gs-1', $attempt->launchpointurl);
+    }
+
     public function test_each_user_in_a_batch_gets_their_own_question_usage(): void {
         global $DB;
         $this->resetAfterTest();
