@@ -830,6 +830,34 @@ final class locallib_test extends \advanced_testcase {
     }
 
     /**
+     * Test the legacy console ticket only goes to an in-progress attempt.
+     *
+     * Ending a lab early finishes the attempt and keeps its future end time. A legacy ticket is
+     * Moodle's own TopoMojo account, which TopoMojo does not check against the gamespace, so a
+     * finished attempt must not get one.
+     */
+    public function test_get_live_attempt_for_gamespace_legacy_requires_in_progress(): void {
+        $this->resetAfterTest();
+        set_config('legacyconsoleticket', 1, 'topomojo');
+
+        $course = $this->getDataGenerator()->create_course();
+        $topomojo = $this->getDataGenerator()->create_module('topomojo', ['course' => $course->id]);
+        $user = $this->getDataGenerator()->create_user();
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_topomojo');
+        $open = $generator->create_attempt($topomojo, $user, ['eventid' => 'gamespace-id']);
+        $generator->create_attempt($topomojo, $user, [
+            'eventid' => 'ended-gamespace',
+            'state' => topomojo_attempt::FINISHED,
+            'endtime' => time() + 600,
+        ]);
+
+        $attempt = topomojo_get_live_attempt_for_gamespace($user->id, 'gamespace-id');
+        $this->assertNotFalse($attempt);
+        $this->assertEquals($open->id, $attempt->id);
+        $this->assertFalse(topomojo_get_live_attempt_for_gamespace($user->id, 'ended-gamespace'));
+    }
+
+    /**
      * Test a console ticket is allowed for the owner of a running lab who can view the activity.
      */
     public function test_require_console_ticket_access_allows_owner(): void {

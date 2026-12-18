@@ -1866,8 +1866,13 @@ function topomojo_user_has_gamespace_attempt($topomojoid, $userid, $gamespaceid)
  *
  * Gates the console ticket: only the user who owns a running lab gets a ticket for it. That is an
  * in-progress attempt, or a finished one whose end time has not passed, because submitting the
- * questions leaves the lab running and view.php keeps showing it. An abandoned attempt means the
- * lab was ended, so it never qualifies.
+ * questions leaves the lab running and view.php keeps showing it. An abandoned attempt never
+ * qualifies.
+ *
+ * A finished attempt can also be a lab that was ended early, which keeps its future end time. That
+ * is safe only because TopoMojo's gamespace ticket route refuses an ended gamespace. A legacy
+ * console ticket is Moodle's own account and TopoMojo checks nothing, so under the legacy setting
+ * only an in-progress attempt qualifies.
  *
  * @param int $userid Moodle user ID.
  * @param string $gamespaceid TopoMojo gamespace ID.
@@ -1881,9 +1886,13 @@ function topomojo_get_live_attempt_for_gamespace($userid, $gamespaceid) {
         return false;
     }
 
+    $statesql = get_config('topomojo', 'legacyconsoleticket')
+        ? 'state = :inprogress'
+        : '(state = :inprogress OR (state = :finished AND endtime > :now))';
+
     return $DB->get_record_select(
         'topomojo_attempts',
-        'userid = :userid AND (state = :inprogress OR (state = :finished AND endtime > :now)) AND '
+        'userid = :userid AND ' . $statesql . ' AND '
             . $DB->sql_compare_text('eventid') . ' = ' . $DB->sql_compare_text(':eventid'),
         [
             'userid' => $userid,
